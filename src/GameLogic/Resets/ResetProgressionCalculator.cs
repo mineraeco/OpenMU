@@ -19,7 +19,7 @@ public static class ResetProgressionCalculator
     public static ResetProgression Calculate(int currentResetCount, int pointsPerResetOverride, ResetConfiguration configuration)
     {
         var nextResetCount = currentResetCount + 1;
-        var requiredZen = Math.Max(0, configuration.RequiredMoney);
+        long requiredZen = Math.Max(0, configuration.RequiredMoney);
         if (configuration.MultiplyRequiredMoneyByResetCount)
         {
             requiredZen *= nextResetCount;

@@ -32,6 +32,7 @@ public partial class CashShopCatalog : ComponentBase, IAsyncDisposable
     /// </summary>
     private const string NoValue = "–";
 
+    private readonly HashSet<CashShopPackage> _checkedPackages = new(ReferenceEqualityComparer.Instance);
     private readonly PaginationState _pagination = new() { ItemsPerPage = 20 };
 
     private CancellationTokenSource? _disposeCts;
@@ -42,6 +43,7 @@ public partial class CashShopCatalog : ComponentBase, IAsyncDisposable
     private string _searchText = string.Empty;
     private bool _onlyForSale;
     private bool _isLoading = true;
+    private bool _isUpdatingCatalog;
 
     [Inject]
     private IDataSource<GameConfiguration> DataSource { get; set; } = null!;
@@ -143,6 +145,7 @@ public partial class CashShopCatalog : ComponentBase, IAsyncDisposable
             this._persistenceContext = await this.DataSource.GetContextAsync(cancellationToken).ConfigureAwait(true);
             var gameConfiguration = await this.DataSource.GetOwnerAsync(cancellationToken: cancellationToken).ConfigureAwait(true);
             this._configuration = gameConfiguration.CashShopConfiguration;
+            this._checkedPackages.Clear();
         }
         catch (OperationCanceledException)
         {
@@ -221,15 +224,58 @@ public partial class CashShopCatalog : ComponentBase, IAsyncDisposable
         }
     }
 
-    private async Task OnDeletePackageAsync(CashShopPackage package)
+    private void SetPackageChecked(CashShopPackage package, bool isChecked)
     {
-        if (this._persistenceContext is not { } context
-            || this._configuration is not { } configuration
-            || !await this.JavaScript.InvokeAsync<bool>("window.confirm", Resources.CashShopDeletePackageQuestion).ConfigureAwait(true))
+        if (isChecked)
+        {
+            this._checkedPackages.Add(package);
+        }
+        else
+        {
+            this._checkedPackages.Remove(package);
+        }
+    }
+
+    private Task OnDeletePackageAsync(CashShopPackage package) =>
+        this.DeletePackagesAsync([package], Resources.CashShopDeletePackageQuestion);
+
+    private Task OnDeleteSelectedPackagesAsync() =>
+        this.DeletePackagesAsync(
+            this._checkedPackages.ToArray(),
+            string.Format(Resources.CashShopDeleteSelectedPackagesQuestion, this._checkedPackages.Count));
+
+    private async Task DeletePackagesAsync(IReadOnlyList<CashShopPackage> packages, string question)
+    {
+        if (this._isUpdatingCatalog || packages.Count == 0
+            || this._persistenceContext is not { } context
+            || this._configuration is not { } configuration)
         {
             return;
         }
 
+        this._isUpdatingCatalog = true;
+        try
+        {
+            if (!await this.JavaScript.InvokeAsync<bool>("window.confirm", question).ConfigureAwait(true))
+            {
+                return;
+            }
+
+            foreach (var package in packages)
+            {
+                await this.RemovePackageAsync(context, configuration, package).ConfigureAwait(true);
+            }
+
+            this._selectedPackage = null;
+        }
+        finally
+        {
+            this._isUpdatingCatalog = false;
+        }
+    }
+
+    private async Task RemovePackageAsync(IContext context, CashShopConfiguration configuration, CashShopPackage package)
+    {
         configuration.Packages.Remove(package);
         foreach (var product in package.Products.ToList())
         {
@@ -237,11 +283,17 @@ public partial class CashShopCatalog : ComponentBase, IAsyncDisposable
         }
 
         await context.DeleteAsync(package).ConfigureAwait(true);
-        this._selectedPackage = null;
+        this._checkedPackages.Remove(package);
     }
 
     private async Task OnSaveAsync()
     {
+        if (this._isUpdatingCatalog)
+        {
+            return;
+        }
+
+        this._isUpdatingCatalog = true;
         try
         {
             if (this._persistenceContext is not { } context)
@@ -257,6 +309,10 @@ public partial class CashShopCatalog : ComponentBase, IAsyncDisposable
         {
             this.Logger.LogError(ex, "An unexpected error occurred on saving the cash shop catalog.");
             this.ToastService.ShowError(string.Format(Resources.UnexpectedErrorOccurred, ex.Message));
+        }
+        finally
+        {
+            this._isUpdatingCatalog = false;
         }
     }
 

@@ -757,4 +757,10 @@ Level: {2} - {3}</value>
   <data name="AllMaps" xml:space="preserve">
     <value>All maps</value>
   </data>
+  <data name="FilterFields" xml:space="preserve"><value>Filter fields</value></data>
+  <data name="ProgressionSettings" xml:space="preserve"><value>Experience and levels</value></data>
+  <data name="EconomySettings" xml:space="preserve"><value>Drops and Zen</value></data>
+  <data name="WorldSettings" xml:space="preserve"><value>World settings</value></data>
+  <data name="ExperienceFormulas" xml:space="preserve"><value>Experience formulas</value></data>
+  <data name="ConfigurationCollections" xml:space="preserve"><value>Configuration records</value></data>
 </root>

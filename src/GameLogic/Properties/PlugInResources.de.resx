@@ -2133,4 +2133,16 @@
   <data name="TalismanOfMobilityConsumeHandlerPlugIn_Description" xml:space="preserve">
     <value>Plugin, das den Talisman der Mobilität verarbeitet. Die erste Benutzung speichert den Ort des Charakters, die zweite versetzt ihn an den gespeicherten Ort zurück.</value>
   </data>
+  <data name="ZenChatCommandPlugIn_Name" xml:space="preserve">
+    <value>Maximale Zen (Test)</value>
+  </data>
+  <data name="ZenChatCommandPlugIn_Description" xml:space="preserve">
+    <value>Setzt die Zen im Inventar deines Charakters auf das konfigurierte Maximum.</value>
+  </data>
+  <data name="ResetMasterSkillsChatCommandPlugIn_Name" xml:space="preserve">
+    <value>Meisterfähigkeiten zurücksetzen</value>
+  </data>
+  <data name="ResetMasterSkillsChatCommandPlugIn_Description" xml:space="preserve">
+    <value>Gibt alle im Meisterbaum verteilten Punkte zurück.</value>
+  </data>
 </root>

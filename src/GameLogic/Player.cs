@@ -16,6 +16,7 @@ using MUnique.OpenMU.GameLogic.MuHelper;
 using MUnique.OpenMU.GameLogic.NPC;
 using MUnique.OpenMU.GameLogic.Pet;
 using MUnique.OpenMU.GameLogic.PlayerActions;
+using MUnique.OpenMU.GameLogic.PlayerActions.Guild;
 using MUnique.OpenMU.GameLogic.PlayerActions.Items;
 using MUnique.OpenMU.GameLogic.PlayerActions.Skills;
 using MUnique.OpenMU.GameLogic.PlayerActions.Trade;
@@ -88,6 +89,10 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     private readonly MapPowerUps _mapPowerUps = new();
 
     private readonly AccountAttributeGrantPowerUps _accountAttributeGrantPowerUps = new();
+
+    private GuildMembershipRequest? _guildRequest;
+
+    private int _joiningGuild;
 
     private CancellationTokenSource? _respawnAfterDeathCts;
 
@@ -418,9 +423,27 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     public IPartyMember? LastPartyRequester { get; set; }
 
     /// <summary>
-    /// Gets or sets the last guild requester.
+    /// Gets or sets the character who sent this player's pending guild invitation or application.
     /// </summary>
-    public Player? LastGuildRequester { get; set; }
+    public Player? LastGuildRequester
+    {
+        get
+        {
+            return Volatile.Read(ref this._guildRequest) is { IsCurrent: true } pending ? pending.Sender : null;
+        }
+
+        set
+        {
+            if (value is null)
+            {
+                Interlocked.Exchange(ref this._guildRequest, null);
+            }
+            else if (GuildMembershipRequest.Create(value, this, value) is { } application)
+            {
+                this.TrySetGuildRequest(application);
+            }
+        }
+    }
 
     /// <summary>
     /// Gets or sets the player who sent a pending alliance request to this player.
@@ -735,10 +758,7 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
 
         if (character is null)
         {
-            if (this._muHelperLazy.IsValueCreated)
-            {
-                await this._muHelperLazy.Value.StopAsync().ConfigureAwait(false);
-            }
+            await this.StopMuHelperAsync().ConfigureAwait(false);
 
             this.RemovePetCommandManager();
             this.LastAttackedTarget.SetTarget(null);
@@ -1266,7 +1286,9 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
             return false;
         }
 
-        if (!this.CompliesRequirements(skill))
+        // The level requirement belongs to learning. Skills granted by equipment still check it.
+        var learned = this.SelectedCharacter?.LearnedSkills.Contains(skillEntry) == true;
+        if (skill.Requirements.Any(r => (!learned || r.Attribute != Stats.Level) && r.MinimumValue > this.Attributes![r.Attribute]))
         {
             return false;
         }
@@ -1374,6 +1396,11 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     /// <param name="decrement">The decrement.</param>
     public async ValueTask DecreaseItemDurabilityAsync(Item item, double decrement)
     {
+        if (item.ExpiresAt.HasValue)
+        {
+            return;
+        }
+
         if (this.Attributes?[Stats.ItemDurabilityProtection] > 0
             && item.ItemSlot != InventoryConstants.PetSlot
             && !item.IsTrainablePet())
@@ -1483,6 +1510,44 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
         => this._persistence.RunExclusiveAsync(operation, cancellationToken);
 
     /// <summary>
+    /// Returns the points spent on learned master skills and rebuilds the active skill list and passives.
+    /// </summary>
+    /// <returns>A task which completes once the new skill tree has been sent to the player.</returns>
+    public ValueTask ResetMasterSkillsAsync() => this.RunPersistenceExclusiveAsync(async () =>
+    {
+        if (this.SelectedCharacter is not { } character || this.SkillList is null)
+        {
+            return;
+        }
+
+        if (Resets.VipResetTier.For(this) is { ResetMaster: false })
+        {
+            await this.ShowLocalizedBlueMessageAsync("MasterResetRequiresVip").ConfigureAwait(false);
+            return;
+        }
+
+        var learned = character.LearnedSkills.Where(entry => entry.Skill?.MasterDefinition is not null).ToList();
+        if (learned.Count == 0)
+        {
+            return;
+        }
+
+        var available = checked(character.MasterLevelUpPoints + learned.Sum(entry => (int)entry.Level));
+        this.ReleaseSkillList();
+        foreach (var entry in learned)
+        {
+            character.LearnedSkills.Remove(entry);
+            await this.PersistenceContext.DeleteAsync(entry).ConfigureAwait(false);
+        }
+
+        character.MasterLevelUpPoints = available;
+        this.SkillList = new SkillList(this);
+        await this.SaveProgressAsync().ConfigureAwait(false);
+        await this.InvokeViewPlugInAsync<ISkillListViewPlugIn>(view => view.UpdateSkillListAsync()).ConfigureAwait(false);
+        await this.InvokeViewPlugInAsync<IUpdateMasterStatsPlugIn>(view => view.SendMasterStatsAsync()).ConfigureAwait(false);
+    });
+
+    /// <summary>
     /// Applies a class change of the selected character, which happened while it's in the game (quest
     /// evolution), to the running attribute system. The system is built with the class of the moment of
     /// entering the game, so without this a fresh master class would have no Master Level stat and no
@@ -1527,6 +1592,38 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
             newClass.Name,
             attributes[Stats.MasterLevel],
             attributes[Stats.MasterPointsPerLevelUp]);
+    }
+
+    /// <summary>Reserves this recruit while an accepted guild request is being committed.</summary>
+    internal bool TryBeginGuildJoin() => Interlocked.CompareExchange(ref this._joiningGuild, 1, 0) == 0;
+
+    /// <summary>Releases the guild join reservation.</summary>
+    internal void EndGuildJoin() => Volatile.Write(ref this._joiningGuild, 0);
+
+    /// <summary>Installs a request unless a current one already awaits a response.</summary>
+    /// <param name="request">The new dialog for this recipient.</param>
+    internal bool TrySetGuildRequest(GuildMembershipRequest request)
+    {
+        var previous = Volatile.Read(ref this._guildRequest);
+        if (previous?.IsCurrent == true)
+        {
+            return false;
+        }
+
+        return ReferenceEquals(Interlocked.CompareExchange(ref this._guildRequest, request, previous), previous);
+    }
+
+    /// <summary>Consumes a current request once when its sender matches the reply.</summary>
+    /// <param name="senderId">The sender identified in the response.</param>
+    internal GuildMembershipRequest? TakeGuildRequest(ushort? senderId)
+    {
+        var request = Volatile.Read(ref this._guildRequest);
+        if (request is null || (senderId.HasValue && senderId.Value != request.Sender.Id))
+        {
+            return null;
+        }
+
+        return ReferenceEquals(Interlocked.CompareExchange(ref this._guildRequest, null, request), request) && request.IsCurrent ? request : null;
     }
 
     /// <summary>
@@ -1602,6 +1699,13 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
         this._selectedCharacter.PlayerKillCount += 1;
         await this.ForEachWorldObserverAsync<IUpdateCharacterHeroStatePlugIn>(o => o.UpdateCharacterHeroStateAsync(this), true).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Stops the helper if the player has used it during this session.
+    /// </summary>
+    internal ValueTask StopMuHelperAsync() => this._muHelperLazy.IsValueCreated
+        ? this._muHelperLazy.Value.StopAsync()
+        : ValueTask.CompletedTask;
 
     /// <summary>
     /// Sets the current values of the regeneration attributes to their maximum values.

@@ -34,6 +34,10 @@ internal class KanturuDataUpdateTest
         var (context, gameConfiguration) = await TestGameConfiguration.CreateSeason6Async().ConfigureAwait(false);
         using var _ = context;
 
+        var map = gameConfiguration.Maps.Single(m => m.Number == KanturuEventMapNumber);
+        var open = map.TerrainVariants.Single(v => v.Number == 4);
+        Assert.That(open.TerrainData![3 + (145 * 256) + 78], Is.Zero);
+        map.TerrainVariants.Remove(open);
         var update = new AddKanturuDataUpdatePlugIn();
         await update.ApplyUpdateAsync(context, gameConfiguration).ConfigureAwait(false);
         var waveSpawnCount = CountWaveSpawns(gameConfiguration);
@@ -43,6 +47,7 @@ internal class KanturuDataUpdateTest
         Assert.That(gameConfiguration.Monsters.Any(m => m.Number == MayaBodyNumber), Is.True);
         Assert.That(CountWaveSpawns(gameConfiguration), Is.EqualTo(waveSpawnCount).And.GreaterThan(0));
         var eventMap = gameConfiguration.Maps.First(m => m.Number == KanturuEventMapNumber);
+        Assert.That(map.TerrainVariants.Count(v => v.Number == 4), Is.EqualTo(1));
         Assert.That(eventMap.SafezoneMap?.Number, Is.EqualTo(KanturuRelicsMapNumber));
         var definition = gameConfiguration.MiniGameDefinitions.First(d => d.Type == MiniGameType.Kanturu && d.GameLevel == 1);
         Assert.That(definition.MaximumPlayerCount, Is.EqualTo(15));

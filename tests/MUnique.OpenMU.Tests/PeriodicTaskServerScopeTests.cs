@@ -107,10 +107,13 @@ public class PeriodicTaskServerScopeTests
     {
         var plugIn = this.CreatePlugIn(allowedServerIds: new List<byte> { 1 });
         var contextMock = this.CreateServerContextMock(serverId: 1);
+        Assert.That(plugIn.GetRunState(contextMock.Object).NextRunUtc, Is.Null);
         plugIn.ForceStart();
         await plugIn.ExecuteTaskAsync(contextMock.Object).ConfigureAwait(false);
 
-        Assert.That(plugIn.GetState(contextMock.Object).State, Is.EqualTo(PeriodicTaskState.Prepared));
+        var run = plugIn.GetRunState(contextMock.Object);
+        Assert.That(run.State, Is.EqualTo(PeriodicTaskState.Prepared));
+        Assert.That(run.NextRunUtc, Is.EqualTo(plugIn.GetState(contextMock.Object).NextRunUtc));
     }
 
     /// <summary>

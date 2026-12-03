@@ -27,7 +27,7 @@ public class ItemRegistrationConfiguration
             AcceptedItemGroup = 14,
             AcceptedItemNumber = 21, // Rena
             RequiredItemsCount = 1,
-            RewardZen = 5000000,
+            RewardZen = 100_000_000,
 
             // No RewardDropItemGroup by default - select the DropItemGroup for Rena in the admin panel to enable item drops.
         },

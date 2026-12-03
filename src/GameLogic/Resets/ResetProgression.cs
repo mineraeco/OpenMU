@@ -14,7 +14,7 @@ namespace MUnique.OpenMU.GameLogic.Resets;
 /// <param name="TotalPointsAfterReset">The total number of points after the reset when replacement mode is active.</param>
 public readonly record struct ResetProgression(
     int NextResetCount,
-    int RequiredZen,
+    long RequiredZen,
     int RequiredItemAmount,
     int PointsForReset,
     int TotalPointsAfterReset);

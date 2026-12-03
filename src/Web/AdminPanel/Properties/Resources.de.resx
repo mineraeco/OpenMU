@@ -2716,4 +2716,14 @@
   <data name="Configure" xml:space="preserve">
     <value>Konfigurieren</value>
   </data>
+  <data name="SearchConfiguration" xml:space="preserve"><value>Konfiguration durchsuchen</value></data>
+  <data name="CashShopSelectPackage" xml:space="preserve">
+    <value>Paket {0} auswählen</value>
+  </data>
+  <data name="CashShopDeleteSelectedPackages" xml:space="preserve">
+    <value>Ausgewählte Pakete löschen</value>
+  </data>
+  <data name="CashShopDeleteSelectedPackagesQuestion" xml:space="preserve">
+    <value>{0} ausgewählte(s) Paket(e) aus dem Katalog entfernen? Die Löschung wird beim Speichern übernommen.</value>
+  </data>
 </root>

@@ -36,6 +36,11 @@ public class MuHelperSaveDataRequestHandlerPlugin : IPacketHandlerPlugIn
         using var memoryOwner = MemoryPool<byte>.Shared.Rent(dataSize);
         var memory = memoryOwner.Memory[..dataSize];
         message.HelperData.CopyTo(memory.Span);
+        if (player.SkillList is { } skills)
+        {
+            MuHelperSettingsSerializer.ClearUnavailableSkills(memory.Span, skills.ContainsSkill);
+        }
+
         await this._updateMuBotConfigurationAction.SaveDataAsync(player, memory).ConfigureAwait(false);
         if (player.SelectedCharacter?.MuHelperConfiguration is { } configuration)
         {

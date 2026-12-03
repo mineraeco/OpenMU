@@ -72,20 +72,12 @@ public static class KanturuTowerEntry
     }
 
     /// <summary>
-    /// Gets where tower entrants arrive: the Nightmare zone entry, where the transition
-    /// from the Maya fight leads. It's <c>null</c> when no transition is configured.
+    /// Gets the arrival tile inside the open refinery.
     /// </summary>
     /// <param name="definition">The event definition.</param>
-    /// <returns>The tower entry point, if configured.</returns>
-    internal static Point? GetTowerEntryPoint(KanturuEventDefinition definition)
-    {
-        if (definition.Phases.FirstOrDefault(phase => phase.Kind == KanturuPhaseKind.Transition)?.Transition is { } transition)
-        {
-            return new Point(transition.EntryPointX, transition.EntryPointY);
-        }
-
-        return null;
-    }
+    /// <returns>The configured arrival near Elpis.</returns>
+    internal static Point GetTowerEntryPoint(KanturuEventDefinition definition) =>
+        new(definition.RefineryArrivalX, definition.RefineryArrivalY);
 
     private static async ValueTask<bool> EnsureTowerGameCoreAsync(Player player, MiniGameDefinition definition)
     {

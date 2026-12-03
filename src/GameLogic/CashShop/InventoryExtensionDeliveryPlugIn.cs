@@ -13,8 +13,7 @@ using MUnique.OpenMU.PlugIns;
 /// Delivers the Magic Backpack of the cash shop by adding an inventory extension to the character.
 /// </summary>
 /// <remarks>
-/// The client learns the number of inventory extensions and the server builds the inventory when
-/// the character enters the world, so the new extension can be used after selecting the character again.
+/// The server unlocks the new slots after the purchase is saved.
 /// </remarks>
 [PlugIn]
 [Display(Name = nameof(PlugInResources.InventoryExtensionDeliveryPlugIn_Name), Description = nameof(PlugInResources.InventoryExtensionDeliveryPlugIn_Description), ResourceType = typeof(PlugInResources))]
@@ -53,6 +52,7 @@ public class InventoryExtensionDeliveryPlugIn : ICashShopProductDeliveryPlugIn, 
     /// <inheritdoc />
     public ValueTask DeliveredAsync(Player player, CashShopProduct product)
     {
+        (player.Inventory as InventoryStorage)?.ActivatePurchasedExtensions();
         return player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.CashShopInventoryExtended));
     }
 

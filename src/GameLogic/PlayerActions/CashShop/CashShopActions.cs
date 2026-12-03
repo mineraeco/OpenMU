@@ -43,9 +43,7 @@ public class CashShopActions
     /// Opens the cash shop, if the player is allowed to.
     /// </summary>
     /// <remarks>
-    /// Like the client, which only allows to open it when standing in a safezone,
-    /// the cash shop can't be opened outside of a safezone, while trading or while
-    /// talking to a npc.
+    /// A living player can shop anywhere while in the normal world state.
     /// </remarks>
     /// <param name="player">The player.</param>
     public async ValueTask OpenAsync(Player player)
@@ -386,16 +384,14 @@ public class CashShopActions
     }
 
     /// <summary>
-    /// Determines whether the player is allowed to open and use the cash shop: like the client, which only
-    /// allows to open it when standing in a safezone, not while trading, talking to an NPC or being dead.
+    /// Determines whether the player is allowed to open and use the cash shop on the current map.
     /// </summary>
     private static bool IsAllowedToUse(Player player)
     {
         return player.GameContext.Configuration.CashShopConfiguration is not null
                && CashShopFeaturePlugIn.GetSettings(player.GameContext) is not null
                && player.PlayerState.CurrentState == PlayerState.EnteredWorld
-               && player.IsAlive
-               && player.IsAtSafezone();
+               && player.IsAlive;
     }
 
     /// <summary>

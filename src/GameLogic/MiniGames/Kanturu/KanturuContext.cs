@@ -63,13 +63,16 @@ public sealed class KanturuContext : MiniGameContext
     private readonly KanturuMayaWideAttacker _mayaAttacker;
     private readonly Dictionary<KanturuPhaseKind, IKanturuPhaseRunner> _phaseRunners;
     private readonly TimeSpan _towerOpenDuration;
+    private readonly IReadOnlyList<KanturuTerrainArea> _refineryPassage;
 
     // State precedes the registry read lock; retain it through broadcasts to prevent late battle delivery.
     private readonly AsyncLock _stateLock = new();
+    private readonly AsyncLock _barrierLock = new();
 
     // Interlocked flags (0 = false, 1 = true) - avoids volatile by using explicit atomic reads/writes.
+    private DateTime? _phaseEndsAtUtc;
     private int _isVictory;
-    private int _barrierOpened;
+    private bool _barrierOpened;
     private int _mayaAttacksPaused;
     private int _inStandby;
     private int _everEntered;
@@ -94,6 +97,9 @@ public sealed class KanturuContext : MiniGameContext
         // The definition is resolved once, so that a configuration change doesn't affect a
         // running event.
         this._definition = GetEventDefinition(gameContext, out this._towerOpenDuration);
+        var eventMap = this.Map.Definition;
+        var openTerrain = eventMap.TerrainVariants?.FirstOrDefault(v => v.Number == (short)KanturuState.Tower)?.TerrainData;
+        this._refineryPassage = KanturuBarrierAreaHelper.GetWallChanges(eventMap.TerrainData, openTerrain, this._definition.BarrierAreas);
         this.TowerEntryPoint = KanturuTowerEntry.GetTowerEntryPoint(this._definition);
         if (KanturuTowerWindow.GetOpenUntilUtc(gameContext) is { } openUntil && openUntil > DateTime.UtcNow)
         {
@@ -102,6 +108,7 @@ public sealed class KanturuContext : MiniGameContext
             // players warp in before the game starts. The state starts as Tower, so
             // no Maya battle transition is ever observable on a fresh tower map.
             this.TowerMode = true;
+            this._phaseEndsAtUtc = openUntil;
             this.ApplyBarrierTerrain();
             this.CurrentKanturuState = KanturuState.Tower;
             this.CurrentKanturuDetailState = (byte)KanturuTowerDetailState.Revitalization;
@@ -124,7 +131,7 @@ public sealed class KanturuContext : MiniGameContext
             this._killTracker.ClearPhase);
         var nightmareRunner = new KanturuNightmareRunner(
             this.BeginPhaseAsync,
-            this.ShowKanturuStateAsync,
+            (state, detail) => this.ShowKanturuStateAsync(state, detail, this._killTracker.CurrentPhase is { } phase ? this._waveTimer.GetEffectiveLimit(phase) : null),
             this.ShowGoldenMessageIfConfiguredAsync,
             this.ShowLiveMinionCountAsync,
             this.WaitForPhaseEndAsync,
@@ -154,10 +161,9 @@ public sealed class KanturuContext : MiniGameContext
     public byte CurrentKanturuDetailState { get; private set; }
 
     /// <summary>
-    /// Gets where tower entrants arrive: the Nightmare zone entry. It's <c>null</c>
-    /// when the event definition configures no transition.
+    /// Gets where tower entrants arrive inside the open refinery.
     /// </summary>
-    public Point? TowerEntryPoint { get; }
+    public Point TowerEntryPoint { get; }
 
     /// <summary>
     /// Gets a value indicating whether this game only hosts the Tower of
@@ -199,6 +205,23 @@ public sealed class KanturuContext : MiniGameContext
     /// </summary>
     protected override int MinimumPlayerCount => this.TowerMode ? 0 : 1;
 
+    /// <summary>Moves a participant through the refinery door after victory.</summary>
+    /// <param name="player">The participant standing in the doorway.</param>
+    public async ValueTask EnterRefineryDoorAsync(Player player)
+    {
+        var door = this._definition.RefineryDoor;
+        var position = player.Position;
+        if (this.CurrentKanturuState == KanturuState.Tower
+            && this.CurrentKanturuDetailState == (byte)KanturuTowerDetailState.Revitalization
+            && player.CurrentMap == this.Map && player.IsAlive
+            && position.X >= door.StartX && position.X <= door.EndX
+            && position.Y >= door.StartY && position.Y <= door.EndY
+            && this.Map.Terrain.WalkMap[this.TowerEntryPoint.X, this.TowerEntryPoint.Y])
+        {
+            await player.MoveAsync(this.TowerEntryPoint).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>
     /// Tower entrants spawn at the tower entry instead of the event start.
     /// </summary>
@@ -212,6 +235,16 @@ public sealed class KanturuContext : MiniGameContext
         }
 
         return base.GetEntrySpawnPosition(player);
+    }
+
+    /// <inheritdoc/>
+    protected override async ValueTask CloseEntranceAsync()
+    {
+        await base.CloseEntranceAsync().ConfigureAwait(false);
+        if (!this.TowerMode)
+        {
+            await this.ShowKanturuStateAsync(KanturuState.MayaBattle, (byte)KanturuMayaDetailState.Standby1, this.CountdownDuration).ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc/>
@@ -286,20 +319,23 @@ public sealed class KanturuContext : MiniGameContext
     {
         await base.OnObjectAddedToMapAsync(args).ConfigureAwait(false);
 
-        if (args.Object is Player)
+        if (args.Object is Player player)
         {
             Interlocked.Exchange(ref this._everEntered, 1);
-        }
-
-        // Nothing else broadcasts during the tower, so players joining it late would
-        // miss the tower state. Both broadcasts are idempotent for the other players.
-        // Their position is already correct: tower entrants spawn at the tower entry
-        // through GetEntrySpawnPosition.
-        if (args.Object is Player && this.CurrentKanturuState == KanturuState.Tower)
-        {
-            await this.ShowCurrentKanturuStateAsync().ConfigureAwait(false);
-            await this.ShowLiveMinionCountAsync().ConfigureAwait(false);
-            await this.SendBarrierAttributesAsync().ConfigureAwait(false);
+            using var stateLock = await this._stateLock.LockAsync().ConfigureAwait(false);
+            if (this.State == MiniGameState.Open && !this.TowerMode)
+            {
+                await player.InvokeViewPlugInAsync<IKanturuEventViewPlugIn>(p => p.ShowStateChangeAsync(KanturuState.Standby, 1)).ConfigureAwait(false);
+                await SendRemainingTimeAsync(player, this.EnterEndsAtUtc).ConfigureAwait(false);
+            }
+            else
+            {
+                await this.SendPhaseAsync(player).ConfigureAwait(false);
+                if (this.CurrentKanturuState == KanturuState.Tower)
+                {
+                    await this.SendBarrierAttributesAsync(player).ConfigureAwait(false);
+                }
+            }
         }
     }
 
@@ -324,6 +360,13 @@ public sealed class KanturuContext : MiniGameContext
         await base.GameEndedAsync(finishers).ConfigureAwait(false);
     }
 
+    private static ValueTask SendRemainingTimeAsync(Player player, DateTime deadline)
+    {
+        var remaining = deadline - DateTime.UtcNow;
+        return player.InvokeViewPlugInAsync<IKanturuEventViewPlugIn>(p =>
+            p.ShowTimeLimitAsync(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero));
+    }
+
     private static KanturuEventDefinition GetEventDefinition(IGameContext gameContext, out TimeSpan towerOpenDuration)
     {
         var startPlugIn = gameContext.PlugInManager
@@ -340,7 +383,7 @@ public sealed class KanturuContext : MiniGameContext
         {
             // The intro cinematic pans the camera to Maya and lets her body rise from below.
             // It must be sent first, so the client camera is in position before the first wave.
-            await this.ShowKanturuStateAsync(this._definition.IntroState, this._definition.IntroDetailState).ConfigureAwait(false);
+            await this.ShowKanturuStateAsync(this._definition.IntroState, this._definition.IntroDetailState, this._definition.IntroDuration).ConfigureAwait(false);
             await this.DelayAsync(this._definition.IntroDuration, ct).ConfigureAwait(false);
 
             // The wide area attacks of Maya are shown until the players leave her battlefield.
@@ -376,12 +419,12 @@ public sealed class KanturuContext : MiniGameContext
             this._killTracker.ClearPhase();
 
             // The fire-and-forget call from OnMonsterDied already opened the barrier; this is
-            // a fallback for the case that no boss death was registered. The Interlocked guard
+            // a fallback for the case that no boss death was registered. The lock
             // in OpenElphisBarrierAsync makes sure that it only executes once.
             await this.OpenElphisBarrierAsync().ConfigureAwait(false);
 
             await this.ShowGoldenMessageIfConfiguredAsync(this._definition.TowerConqueredMessageKey).ConfigureAwait(false);
-            await this.RunTowerOfRefinementAsync(this._towerOpenDuration, this._definition.TowerClosingWarningOffset, ct).ConfigureAwait(false);
+            await this.RunTowerOfRefinementAsync((KanturuTowerWindow.GetOpenUntilUtc(this._gameContext) - DateTime.UtcNow) ?? this._towerOpenDuration, this._definition.TowerClosingWarningOffset, ct).ConfigureAwait(false);
 
             this.FinishEvent();
         }
@@ -440,15 +483,9 @@ public sealed class KanturuContext : MiniGameContext
     {
         this._killTracker.BeginPhase(phase);
 
-        await this.ShowKanturuStateAsync(phase.State, phase.DetailState).ConfigureAwait(false);
-
-        // A following phase of a wave shows the remaining shared time instead of a fresh timer.
-        // An already expired remainder is not shown; the wait below fails the wave at once.
-        if (this._waveTimer.GetEffectiveLimit(phase) is { } timeLimit
-            && (timeLimit > TimeSpan.Zero || phase.TimeLimitGroup is null))
-        {
-            await this.ShowTimeLimitToAllAsync(timeLimit).ConfigureAwait(false);
-        }
+        var waveLimit = this._waveTimer.GetEffectiveLimit(phase);
+        var visibleLimit = phase.Duration ?? (phase.Kind == KanturuPhaseKind.Nightmare ? phase.StartDelay : waveLimit);
+        await this.ShowKanturuStateAsync(phase.State, phase.DetailState, visibleLimit).ConfigureAwait(false);
 
         await this.DelayAsync(phase.StartDelay, ct).ConfigureAwait(false);
 
@@ -538,7 +575,14 @@ public sealed class KanturuContext : MiniGameContext
         Interlocked.Exchange(ref this._inStandby, 1);
         try
         {
-            await this.ShowKanturuStateAsync(phase.State, HudHiddenDetailState).ConfigureAwait(false);
+            var detail = (KanturuMayaDetailState)phase.DetailState switch
+            {
+                KanturuMayaDetailState.Maya1 => KanturuMayaDetailState.Standby2,
+                KanturuMayaDetailState.Maya2 => KanturuMayaDetailState.Standby3,
+                KanturuMayaDetailState.Maya3 => KanturuMayaDetailState.EndMaya3,
+                _ => KanturuMayaDetailState.None,
+            };
+            await this.ShowKanturuStateAsync(phase.State, (byte)detail, phase.StandbyDuration).ConfigureAwait(false);
             await this.ShowGoldenMessageIfConfiguredAsync(phase.CompletedMessageKey).ConfigureAwait(false);
             await this.DelayAsync(phase.StandbyDuration, ct).ConfigureAwait(false);
         }
@@ -593,16 +637,17 @@ public sealed class KanturuContext : MiniGameContext
 
     /// <summary>
     /// Opens the barrier to the Elphis area by removing the
-    /// <see cref="TerrainAttributeType.NoGround"/> attribute of the configured areas, both on
+    /// <see cref="TerrainAttributeType.Blocked"/> attribute of the configured areas, both on
     /// the server walk map and at the clients.
     /// </summary>
     /// <remarks>
-    /// It's guarded by <see cref="_barrierOpened"/>, so it executes at most once per game, even
+    /// It's serialized by <see cref="_barrierLock"/>, so it executes at most once per game, even
     /// when it's called concurrently from <see cref="OnMonsterDied"/> and the game loop.
     /// </remarks>
     private async ValueTask OpenElphisBarrierAsync()
     {
-        if (Interlocked.CompareExchange(ref this._barrierOpened, 1, 0) != 0)
+        using var barrierLock = await this._barrierLock.LockAsync().ConfigureAwait(false);
+        if (this._barrierOpened)
         {
             return;
         }
@@ -619,7 +664,7 @@ public sealed class KanturuContext : MiniGameContext
         await this.ShowMonsterUserCountAsync(0, this.PlayerCount).ConfigureAwait(false);
 
         // Victory cinematic which moves the camera out of the Nightmare zone.
-        await this.ShowKanturuStateAsync(KanturuState.NightmareBattle, (byte)KanturuNightmareDetailState.End).ConfigureAwait(false);
+        await this.ShowKanturuStateAsync(KanturuState.NightmareBattle, (byte)KanturuNightmareDetailState.End, this._definition.VictoryCinematicDuration).ConfigureAwait(false);
         await Task.Delay(this._definition.VictoryCinematicDuration).ConfigureAwait(false);
 
         // The success overlay requires the clients to still be in the Nightmare state, so it's
@@ -628,34 +673,25 @@ public sealed class KanturuContext : MiniGameContext
             player.InvokeViewPlugInAsync<IKanturuEventViewPlugIn>(p =>
                 p.ShowBattleResultAsync(true)).AsTask()).ConfigureAwait(false);
 
-        // The tower state makes the clients load the terrain file of the opened barrier,
-        // switch to the tower music and play the success sound.
-        await this.ShowKanturuStateAsync(KanturuState.Tower, (byte)KanturuTowerDetailState.Revitalization).ConfigureAwait(false);
-
-        // Update the server walk map, so the path finder and the movement checks treat the
-        // formerly blocked cells as passable. The barrier rect mixes walls and holes,
-        // so it explicitly opts into opening the whole tile instead of only removing
-        // the configured attribute.
+        // Open the server path before telling players they can walk through the door.
         this.ApplyBarrierTerrain();
-
-        await this.SendBarrierAttributesAsync().ConfigureAwait(false);
+        await this.ShowKanturuStateAsync(KanturuState.Tower, (byte)KanturuTowerDetailState.Revitalization, towerOpenUntil - DateTime.UtcNow).ConfigureAwait(false);
+        await this.ForEachPlayerAsync(player => this.SendBarrierAttributesAsync(player).AsTask()).ConfigureAwait(false);
+        this._barrierOpened = true;
     }
 
     /// <summary>
     /// Sends the terrain attribute change as a fallback: if the terrain file of
     /// the opened barrier is missing at a client, this packet still clears the attribute.
     /// </summary>
-    private async ValueTask SendBarrierAttributesAsync()
+    private async ValueTask SendBarrierAttributesAsync(Player player)
     {
-        var areas = this._definition.BarrierAreas
-            .Select(area => (area.StartX, area.StartY, area.EndX, area.EndY))
-            .ToList();
-        if (areas.Count > 0)
+        // A legacy short packet has a one-byte length and four bytes per rectangle.
+        var strips = this._refineryPassage.Select(area => (area.StartX, area.StartY, area.EndX, area.EndY));
+        foreach (var areas in strips.Chunk(60))
         {
-            await this.ForEachPlayerAsync(player =>
-                player.InvokeViewPlugInAsync<IChangeTerrainAttributesViewPlugin>(p =>
-                    p.ChangeAttributesAsync(TerrainAttributeType.NoGround, setAttribute: false, areas))
-                .AsTask()).ConfigureAwait(false);
+            await player.InvokeViewPlugInAsync<IChangeTerrainAttributesViewPlugin>(p =>
+                p.ChangeAttributesAsync(TerrainAttributeType.Blocked, setAttribute: false, areas)).ConfigureAwait(false);
         }
     }
 
@@ -666,9 +702,9 @@ public sealed class KanturuContext : MiniGameContext
     private void ApplyBarrierTerrain()
     {
         var terrain = this.Map.Terrain;
-        foreach (var (x, y) in KanturuBarrierAreaHelper.EnumerateCells(this._definition.BarrierAreas))
+        foreach (var (x, y) in KanturuBarrierAreaHelper.EnumerateCells(this._refineryPassage))
         {
-            terrain.ApplyTerrainAttribute(x, y, TerrainAttributeType.NoGround, false, openArea: true);
+            terrain.ApplyTerrainAttribute(x, y, TerrainAttributeType.Blocked, false);
         }
     }
 
@@ -679,8 +715,9 @@ public sealed class KanturuContext : MiniGameContext
     /// </summary>
     private async ValueTask AnnounceTowerMapAsync()
     {
-        await this.ShowKanturuStateAsync(KanturuState.Tower, (byte)KanturuTowerDetailState.Revitalization).ConfigureAwait(false);
-        await this.SendBarrierAttributesAsync().ConfigureAwait(false);
+        var remaining = KanturuTowerWindow.GetOpenUntilUtc(this._gameContext) - DateTime.UtcNow;
+        await this.ShowKanturuStateAsync(KanturuState.Tower, (byte)KanturuTowerDetailState.Revitalization, remaining).ConfigureAwait(false);
+        await this.ForEachPlayerAsync(player => this.SendBarrierAttributesAsync(player).AsTask()).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -891,7 +928,7 @@ public sealed class KanturuContext : MiniGameContext
     /// <see cref="CurrentKanturuState"/> and <see cref="CurrentKanturuDetailState"/>, so the
     /// gateway NPC plug-in can report the current phase of the event.
     /// </summary>
-    private async ValueTask ShowKanturuStateAsync(KanturuState state, byte detailState)
+    private async ValueTask ShowKanturuStateAsync(KanturuState state, byte detailState, TimeSpan? duration = null)
     {
         using var stateLock = await this._stateLock.LockAsync().ConfigureAwait(false);
         if (this.CurrentKanturuState == KanturuState.Tower
@@ -903,25 +940,18 @@ public sealed class KanturuContext : MiniGameContext
 
         this.CurrentKanturuState = state;
         this.CurrentKanturuDetailState = detailState;
-        await this.BroadcastKanturuStateAsync().ConfigureAwait(false);
+        this._phaseEndsAtUtc = DateTime.UtcNow + duration;
+        await this.ForEachPlayerAsync(player => this.SendPhaseAsync(player).AsTask()).ConfigureAwait(false);
     }
 
-    private async ValueTask ShowCurrentKanturuStateAsync()
+    private async ValueTask SendPhaseAsync(Player player)
     {
-        using var stateLock = await this._stateLock.LockAsync().ConfigureAwait(false);
-
-        // Read inside the gate so queued entrants cannot replay an obsolete Tower state.
-        await this.BroadcastKanturuStateAsync().ConfigureAwait(false);
-    }
-
-    // Both callers hold _stateLock through the returned broadcast.
-    private ValueTask BroadcastKanturuStateAsync()
-    {
-        var state = this.CurrentKanturuState;
-        var detailState = this.CurrentKanturuDetailState;
-        return this.ForEachPlayerAsync(player =>
-            player.InvokeViewPlugInAsync<IKanturuEventViewPlugIn>(p =>
-                p.ShowStateChangeAsync(state, detailState)).AsTask());
+        await player.InvokeViewPlugInAsync<IKanturuEventViewPlugIn>(p =>
+            p.ShowStateChangeAsync(this.CurrentKanturuState, this.CurrentKanturuDetailState)).ConfigureAwait(false);
+        if (this._phaseEndsAtUtc is { } deadline)
+        {
+            await SendRemainingTimeAsync(player, deadline).ConfigureAwait(false);
+        }
     }
 
     private ValueTask ShowMonsterUserCountAsync(int monsterCount, int userCount)
@@ -949,12 +979,5 @@ public sealed class KanturuContext : MiniGameContext
     private bool IsNightmare(Monster monster)
     {
         return KanturuMonsterComparer.IsSameMonster(this._nightmareMonsterDefinition, monster.Definition);
-    }
-
-    private ValueTask ShowTimeLimitToAllAsync(TimeSpan timeLimit)
-    {
-        return this.ForEachPlayerAsync(player =>
-            player.InvokeViewPlugInAsync<IKanturuEventViewPlugIn>(p =>
-                p.ShowTimeLimitAsync(timeLimit)).AsTask());
     }
 }

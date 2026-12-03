@@ -929,7 +929,7 @@ Inventarerweiterungen: {18}</value>
     <value>Ihr Tresor wurde erweitert.</value>
   </data>
   <data name="CashShopInventoryExtended" xml:space="preserve">
-    <value>Ihr Inventar wurde erweitert. Wählen Sie Ihren Charakter erneut aus, um den neuen Platz zu nutzen.</value>
+    <value>Ihr Inventar wurde erweitert.</value>
   </data>
   <data name="CashShopCharacterClassUnlocked" xml:space="preserve">
     <value>Sie können jetzt einen Charakter der Klasse {0} erstellen.</value>

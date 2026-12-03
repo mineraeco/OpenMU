@@ -203,6 +203,83 @@ public class ItemPickupHandlerTests
         Assert.That(player.Inventory.Items.Contains(droppedItem), Is.True, "The rest goes to the inventory");
     }
 
+    /// <summary>Checks the browser's equipment filters on real drops processed by the offline hunter.</summary>
+    [TestCase(true, true, 1, ExpectedResult = true)]
+    [TestCase(true, true, 2, ExpectedResult = true)]
+    [TestCase(true, true, 3, ExpectedResult = true)]
+    [TestCase(true, false, 1, ExpectedResult = false)]
+    [TestCase(true, true, 0, ExpectedResult = false)]
+    [TestCase(false, true, 1, ExpectedResult = false)]
+    public async ValueTask<bool> PicksGuardianGearWithBothSelectedBonusesAsync(bool guardian, bool luck, int option)
+    {
+        var player = await this.CreateOfflinePlayerAsync().ConfigureAwait(false);
+        var item = this.CreateItem(0, 22);
+        item.Definition!.ItemSlot = new ItemSlotType();
+        var options = new Mock<ItemOptionDefinition>();
+        options.Setup(o => o.PossibleOptions).Returns(guardian ? [new IncreasableItemOption { OptionType = ItemOptionTypes.GuardianOption }] : []);
+        Mock.Get(item.Definition).Setup(d => d.PossibleItemOptions).Returns([options.Object]);
+        if (luck)
+        {
+            item.ItemOptions.Add(new ItemOptionLink { ItemOption = new IncreasableItemOption { OptionType = ItemOptionTypes.Luck } });
+        }
+
+        if (option > 0)
+        {
+            item.ItemOptions.Add(new ItemOptionLink { ItemOption = new IncreasableItemOption { OptionType = ItemOptionTypes.Option }, Level = option });
+        }
+
+        var config = new MuHelperSettings { PickSelectItems = true, PickLevel380 = true, RequireLuck = true, RequireOption = true, ObtainRange = 5 };
+        var drop = new DroppedItem(item, player.Position, player.CurrentMap!, player);
+        await player.CurrentMap!.AddAsync(drop).ConfigureAwait(false);
+        await new ItemPickupHandler(player, config).PickupItemsAsync().ConfigureAwait(false);
+        return player.Inventory!.Items.Contains(item);
+    }
+
+    /// <summary>Named event materials still get picked up when both equipment bonuses are required.</summary>
+    [Test]
+    public async ValueTask PicksNamedSymbolWithoutEquipmentBonusesAsync()
+    {
+        var player = await this.CreateOfflinePlayerAsync().ConfigureAwait(false);
+        var item = this.CreateItem(14, 29);
+        item.Definition!.Name = "Symbol of Kundun";
+        var config = new MuHelperSettings { PickSelectItems = true, PickExtraItems = true, ExtraItemNames = ["Symbol of Kundun"], RequireLuck = true, RequireOption = true, ObtainRange = 5 };
+        var drop = new DroppedItem(item, player.Position, player.CurrentMap!, player);
+        await player.CurrentMap!.AddAsync(drop).ConfigureAwait(false);
+        await new ItemPickupHandler(player, config).PickupItemsAsync().ConfigureAwait(false);
+        Assert.That(player.Inventory!.Items, Does.Contain(item));
+    }
+
+    /// <summary>Matches the event item that the player sees, with both formats of saved filters.</summary>
+    /// <param name="name">The additional item name.</param>
+    /// <param name="level">The event-box variant.</param>
+    /// <param name="advanced">Whether this is a parsed filter.</param>
+    /// <returns>Whether the actual drop entered the inventory.</returns>
+    [TestCase("Medal", 5, false, ExpectedResult = true)]
+    [TestCase("Medalha", 6, true, ExpectedResult = true)]
+    [TestCase("Heart", 3, true, ExpectedResult = true)]
+    [TestCase("Coração", 3, false, ExpectedResult = true)]
+    [TestCase("Hear of Love", 3, false, ExpectedResult = true)]
+    [TestCase("Heart", 5, false, ExpectedResult = false)]
+    public async ValueTask<bool> PicksNamedEventBoxAsync(string name, byte level, bool advanced)
+    {
+        var player = await this.CreateOfflinePlayerAsync().ConfigureAwait(false);
+        var item = this.CreateItem(14, 11);
+        item.Definition!.Name = "Box of Luck";
+        item.Level = level;
+        var settings = new MuHelperSettings
+        {
+            PickSelectItems = true,
+            PickExtraItems = true,
+            ExtraItemNames = [name],
+            ExtraItemFilters = advanced ? [new MuHelperItemFilter(name)] : null,
+            ObtainRange = 5,
+        };
+        var drop = new DroppedItem(item, player.Position, player.CurrentMap!, player);
+        await player.CurrentMap!.AddAsync(drop).ConfigureAwait(false);
+        await new ItemPickupHandler(player, settings).PickupItemsAsync().ConfigureAwait(false);
+        return player.Inventory!.Items.Contains(item);
+    }
+
     private async ValueTask<OfflinePlayer> CreateOfflinePlayerAsync()
     {
         return await PlayerTestHelper.CreateOfflineLevelingPlayerAsync(this._gameContext).ConfigureAwait(false);
@@ -304,6 +381,35 @@ public class ItemPickupHandlerTests
         await handler.PickupItemsAsync().ConfigureAwait(false);
 
         // Assert
+        return player.CurrentMap.GetObject(drop.Id) is null;
+    }
+
+    /// <summary>Checks the complete filter from the saved browser configuration against a real drop.</summary>
+    /// <param name="filter">The UTF-8 expression.</param>
+    /// <param name="level">The item's enhancement level.</param>
+    /// <param name="hasSkill">Whether the weapon grants a skill.</param>
+    /// <returns>Whether the helper collected it.</returns>
+    [TestCase("espada comprida +Skill +9", 9, true, ExpectedResult = true)]
+    [TestCase("espada comprida +Skill +9", 8, true, ExpectedResult = false)]
+    [TestCase("espada comprida +Skill +9", 10, false, ExpectedResult = false)]
+    [TestCase("espada comprida +Luck +Opt 12", 10, true, ExpectedResult = false)]
+    public async ValueTask<bool> PicksMatchingExtendedItemAsync(string filter, int level, bool hasSkill)
+    {
+        var text = System.Text.Encoding.UTF8.GetBytes(filter);
+        var blob = new byte[257 + text.Length];
+        blob[1] = 0x80;
+        blob[27] = 0x80;
+        blob[29] = 0x20;
+        text.CopyTo(blob, 257);
+        var player = await this.CreateOfflinePlayerAsync().ConfigureAwait(false);
+        var handler = new ItemPickupHandler(player, MuHelperSettingsSerializer.TryDeserialize(blob));
+        var item = this.CreateItem(0, 0);
+        item.Definition!.Name = "Espada comprida";
+        item.Level = (byte)level;
+        item.HasSkill = hasSkill;
+        var drop = new DroppedItem(item, player.Position, player.CurrentMap!, player);
+        await player.CurrentMap!.AddAsync(drop).ConfigureAwait(false);
+        await handler.PickupItemsAsync().ConfigureAwait(false);
         return player.CurrentMap.GetObject(drop.Id) is null;
     }
 }

@@ -426,7 +426,7 @@ public sealed class Party : AsyncDisposable
             var masterExperience = perLevel
                                    * attributes[Stats.TotalLevel]
                                    * player.GameContext.MasterExperienceRate
-                                   * (attributes[Stats.MasterExperienceRate] + attributes[Stats.BonusExperienceRate]);
+                                   * attributes[Stats.MasterExperienceRate] * (1 + attributes[Stats.BonusExperienceRate]);
             var exp = await ApplyExperienceCalculationPlugInsAsync(player, killed, true, masterExperience).ConfigureAwait(false);
 
             await player.AddMasterExperienceAsync(exp, killed).ConfigureAwait(false);
@@ -440,7 +440,7 @@ public sealed class Party : AsyncDisposable
         var calculatedExperience = perLevel
                                    * attributes[Stats.TotalLevel]
                                    * player.GameContext.ExperienceRate
-                                   * (attributes[Stats.ExperienceRate] + attributes[Stats.BonusExperienceRate]);
+                                   * attributes[Stats.ExperienceRate] * (1 + attributes[Stats.BonusExperienceRate]);
         var normalExperience = await ApplyExperienceCalculationPlugInsAsync(player, killed, false, calculatedExperience).ConfigureAwait(false);
 
         if (!isAtMaxLevel)
@@ -462,6 +462,7 @@ public sealed class Party : AsyncDisposable
     /// </summary>
     private static async ValueTask<int> ApplyExperienceCalculationPlugInsAsync(Player player, IAttackable killed, bool isMasterExperience, double experience)
     {
+        experience *= Resets.VipResetTier.For(player)?.ExperienceMultiplier ?? 1;
         if (player.GameContext.PlugInManager.GetPlugInPoint<IExperienceCalculationPlugIn>() is { } plugInPoint)
         {
             var args = new ExperienceCalculationArgs(killed, isMasterExperience, experience);

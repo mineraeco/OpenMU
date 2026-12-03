@@ -62,6 +62,9 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
     /// <inheritdoc />
     public bool IsAlive { get; private set; }
 
+    /// <summary>Gets the UTC deadline for the current automatic respawn.</summary>
+    public DateTime? NextRespawnUtc { get; private set; }
+
     /// <summary>
     /// Gets a value indicating whether this <see cref="IAttackable" /> is currently teleporting and can't be directly targeted.
     /// It can still receive damage, if the teleport target coordinates are within an target skill area for area attacks.
@@ -177,6 +180,7 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
     {
         base.Initialize();
         this.Health = this.SpawnArea.MaximumHealthOverride ?? (int)this.Attributes[Stats.MaximumHealth];
+        this.NextRespawnUtc = null;
         this.IsAlive = true;
     }
 
@@ -325,11 +329,13 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
     {
         if (this.ShouldRespawn)
         {
+            var delay = this.Definition.RespawnDelay;
+            this.NextRespawnUtc = DateTime.UtcNow + delay;
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    await Task.Delay(this.Definition.RespawnDelay).ConfigureAwait(false);
+                    await Task.Delay(delay).ConfigureAwait(false);
                     await this.RespawnAsync().ConfigureAwait(false);
                 }
                 catch (Exception ex)

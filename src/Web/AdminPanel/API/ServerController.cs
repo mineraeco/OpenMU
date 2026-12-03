@@ -4,12 +4,18 @@
 
 namespace MUnique.OpenMU.Web.AdminPanel.API
 {
+    using System.Globalization;
     using System.Text.Json;
     using Microsoft.AspNetCore.Authorization;
     using Microsoft.AspNetCore.Mvc;
     using MUnique.OpenMU.GameLogic;
+    using MUnique.OpenMU.GameLogic.NPC;
+    using MUnique.OpenMU.GameLogic.PlugIns.PeriodicTasks;
+    using MUnique.OpenMU.GameLogic.Raklion;
     using MUnique.OpenMU.GameServer;
+    using MUnique.OpenMU.GameServer.RemoteView;
     using MUnique.OpenMU.Interfaces;
+    using MUnique.OpenMU.Pathfinding;
     using MUnique.OpenMU.Persistence;
     using MUnique.OpenMU.Web.AdminPanel.Auth;
     using MUnique.OpenMU.Web.AdminPanel.Operations;
@@ -83,6 +89,61 @@ namespace MUnique.OpenMU.Web.AdminPanel.API
             return isOnline;
         }
 
+        /// <summary>Returns the public population across game channels.</summary>
+        [AllowAnonymous]
+        [HttpGet("population")]
+        public async Task<IActionResult> PopulationAsync()
+        {
+            var onlinePlayers = 0;
+            foreach (var server in this._gameServers.Values.OfType<GameServer>())
+            {
+                var players = await server.Context.GetPlayersAsync().ConfigureAwait(false);
+                onlinePlayers += players.Count(IsPlaying);
+            }
+
+            return this.Ok(new { state = "Online", onlinePlayers });
+        }
+
+        /// <summary>
+        /// Returns the public event phases and Season 6 boss availability for a running channel.
+        /// </summary>
+        /// <param name="id">The game channel identifier.</param>
+        /// <returns>A read-only snapshot of the channel.</returns>
+        [AllowAnonymous]
+        [HttpGet("world-activities/{id:int}")]
+        public async Task<IActionResult> WorldActivitiesAsync(int id)
+        {
+            if (!this._gameServers.TryGetValue(id, out var instance)
+                || instance is not GameServer { ServerState: ServerState.Started } server)
+            {
+                return this.NotFound();
+            }
+
+            // The Season 6 map and monster identifiers for the six illusions and Kundun.
+            (ushort Map, short Monster)[] kalimaBosses = [(24, 161), (25, 181), (26, 189), (27, 197), (28, 267), (29, 338), (36, 275)];
+            var kalima = new bool?[kalimaBosses.Length];
+            for (var i = 0; i < kalimaBosses.Length; i++)
+            {
+                var (map, monster) = kalimaBosses[i];
+                kalima[i] = await IsBossAliveAsync(server.Context, map, monster).ConfigureAwait(false);
+            }
+
+            const ushort hatcheryMapNumber = 58;
+            const short selupanMonsterNumber = 459;
+            var raklion = RaklionPlugIn.GetContext(server.Context);
+            var selupan = raklion is null
+                ? (bool?)null
+                : await IsBossAliveAsync(server.Context, hatcheryMapNumber, selupanMonsterNumber).ConfigureAwait(false);
+            var now = DateTime.UtcNow;
+            var raklionState = raklion?.State;
+            var raklionNextUtc = raklionState is RaklionState.Notify4 or RaklionState.Standby && raklion is not null
+                ? now + raklion.RemainingTime
+                : (DateTime?)null;
+            var events = WorldEventSchedule.Get(server.Context, now, CultureInfo.InvariantCulture)
+                .Select(entry => new { entry.Key, Phase = entry.Phase.ToString(), entry.NextStartUtc });
+            return this.Ok(new { kalima, selupan, raklionState = raklionState?.ToString(), raklionNextUtc, raklionEggs = raklion?.AvailableEggs, events });
+        }
+
         /// <summary>
         /// Gets the server state.
         /// </summary>
@@ -92,21 +153,35 @@ namespace MUnique.OpenMU.Web.AdminPanel.API
         {
             var list = new List<string>();
             var sum = 0;
+            var onlinePlayers = 0;
             foreach (var server in this._gameServers.Values.OfType<GameServer>())
             {
                 var players = await server.Context.GetPlayersAsync().ConfigureAwait(false);
                 list.AddRange(players.Select(player => player.GetName()));
                 sum += server.Context.PlayerCount;
+                onlinePlayers += players.Count(IsPlaying);
             }
 
             var item = new
             {
                 state = "Online",
                 players = sum,
+                onlinePlayers,
                 playersList = list,
             };
 
             return this.Ok(JsonSerializer.Serialize(item));
         }
+
+        private static async ValueTask<bool?> IsBossAliveAsync(IGameContext context, ushort mapNumber, short monsterNumber)
+        {
+            var map = await context.GetMapAsync(mapNumber, createIfNotExists: false).ConfigureAwait(false);
+            return map?.GetAttackablesInRange(new Point(127, 127), 256)
+                .OfType<AttackableNpcBase>()
+                .Any(monster => monster.Definition.Number == monsterNumber && monster.IsAlive);
+        }
+
+        private static bool IsPlaying(Player player)
+            => player is RemotePlayer { HasActiveConnection: true, SelectedCharacter: not null } && player.PlayerState.CurrentState.IsLoggedIn();
     }
 }

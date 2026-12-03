@@ -56,8 +56,7 @@ public class ItemRegistrationResultPlugIn : IItemRegistrationResultPlugIn
         }
 
         // Calculate the number of matching items in the inventory
-        int invItem = this._player.Inventory?.Items.Count(i =>
-            i.Definition?.Group == rule.AcceptedItemGroup && i.Definition?.Number == rule.AcceptedItemNumber) ?? 0;
+        int invItem = this._player.Inventory?.Items.Count(rule.Accepts) ?? 0;
 
         // Stateless NPCs (e.g. TraderBob) have no TargetStat - report 0 instead of skipping the packet entirely.
         int registered = 0;

@@ -1037,7 +1037,7 @@ Extensiones de inventario: {18}</value>
     <value>Tu baúl fue ampliado.</value>
   </data>
   <data name="CashShopInventoryExtended" xml:space="preserve">
-    <value>Tu inventario fue ampliado. Vuelve a seleccionar tu personaje para usar el espacio nuevo.</value>
+    <value>Tu inventario fue ampliado.</value>
   </data>
   <data name="CashShopCharacterClassUnlocked" xml:space="preserve">
     <value>Ahora puedes crear un personaje de la clase {0}.</value>

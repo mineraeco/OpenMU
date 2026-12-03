@@ -87,6 +87,9 @@ public interface IMuHelperSettings
     /// <summary>Gets the self-heal threshold (% HP, e.g. 30 means heal when below 30%).</summary>
     int HealThresholdPercent { get; }
 
+    /// <summary>Gets the remaining mana percentage at which to use a potion.</summary>
+    int ManaThresholdPercent => 30;
+
     /// <summary>Gets a value indicating whether to use drain life.</summary>
     bool UseDrainLife { get; }
 
@@ -132,6 +135,15 @@ public interface IMuHelperSettings
     /// <summary>Gets a value indicating whether pickup excellent items.</summary>
     bool PickExcellent { get; }
 
+    /// <summary>Gets a value indicating whether to collect level 380 equipment eligible for a Guardian option.</summary>
+    bool PickLevel380 => false;
+
+    /// <summary>Gets a value indicating whether selected equipment must have Luck.</summary>
+    bool RequireLuck => false;
+
+    /// <summary>Gets a value indicating whether selected equipment must have a normal additional option.</summary>
+    bool RequireOption => false;
+
     /// <summary>Gets a value indicating whether pickup extra items.</summary>
     bool PickExtraItems { get; }
 
@@ -143,6 +155,9 @@ public interface IMuHelperSettings
 
     /// <summary>Gets the extra item names. Up to 12 item name substrings; pick any dropped item whose name contains one of these.</summary>
     IReadOnlyList<string> ExtraItemNames { get; }
+
+    /// <summary>Gets the optional enhanced drop filters. Null selects the original name-only matching.</summary>
+    IReadOnlyList<MuHelperItemFilter>? ExtraItemFilters => null;
 
     /// <summary>Gets a value indicating whether to repair items.</summary>
     bool RepairItem { get; }
@@ -184,7 +199,7 @@ public interface IMuHelperSettings
 
     /// <summary>
     /// Gets a value indicating whether to drink a mana potion when mana runs low, so casters can keep
-    /// casting. There is no client-side MU Helper setting for this; it is used by server-side bots.
+    /// casting. Both offline players and server-side bots can opt in.
     /// </summary>
     bool UseManaPotion { get; }
 

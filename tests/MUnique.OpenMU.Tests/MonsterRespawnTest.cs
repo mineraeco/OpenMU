@@ -33,8 +33,11 @@ public class MonsterRespawnTest
         var killer = await PlayerTestHelper.CreatePlayerAsync(gameContext).ConfigureAwait(false);
         var monster = await CreateMonsterAsync(gameContext).ConfigureAwait(false);
 
+        var beforeKill = DateTime.UtcNow;
         await monster.ApplyDamageAsync(killer, 1_000_000).ConfigureAwait(false);
         Assert.That(monster.IsAlive, Is.False);
+        Assert.That(monster.CurrentMap.FindMonster(monster.Definition.Number), Is.SameAs(monster));
+        Assert.That(monster.NextRespawnUtc, Is.InRange(beforeKill + RespawnDelay, DateTime.UtcNow + RespawnDelay));
 
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (!monster.IsAlive && DateTime.UtcNow < deadline)
@@ -43,6 +46,8 @@ public class MonsterRespawnTest
         }
 
         Assert.That(monster.IsAlive, Is.True);
+        Assert.That(monster.NextRespawnUtc, Is.Null);
+        Assert.That(monster.CurrentMap.FindMonster(monster.Definition.Number), Is.SameAs(monster));
         Assert.That(monster.CurrentMap.GetNpcsInRange(SpawnPoint, 1), Does.Contain(monster));
     }
 

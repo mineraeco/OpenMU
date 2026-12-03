@@ -6,7 +6,7 @@
            id="@this.Id"
            autofocus="@this.AutoFocus"
            autocomplete="off"
-           aria-label="@Resources.Search"
+           aria-label="@(this.Placeholder ?? Resources.Search)"
            placeholder="@(this.Placeholder ?? $"{Resources.Search}...")"
            value="@this._renderedValue"
            @oninput="this.OnInputAsync" />

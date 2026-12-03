@@ -34,6 +34,7 @@
                                      ValueChanged="@(value => this._searchTerm = value)" />
                     </div>
                 }
+                <div class="table-responsive">
                 <table class="table table-striped table-hover">
                     @if (AdditionalColumns.Length > 0 && !this._isInlineEditable)
                     {
@@ -120,6 +121,7 @@
                         </tr>
                     </tfoot>
                 </table>
+                </div>
             </div>
         }
         </div>

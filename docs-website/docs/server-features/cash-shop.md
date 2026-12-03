@@ -97,6 +97,9 @@ edits the catalog:
 * **Edit** opens a package: number, name, coin type, bundle price, the flags,
   and its products with their numbers, price, item, item level, quantity and
   duration.
+* Select packages in the table and choose **Delete selected packages** to remove
+  them together. Review the list, then choose **Save changes** to apply the deletion
+  or **Discard changes** to restore the catalog.
 
 Changes take effect when you save. The page doesn't change what the game client
 shows: a package you put on sale must exist in the client script, and a changed

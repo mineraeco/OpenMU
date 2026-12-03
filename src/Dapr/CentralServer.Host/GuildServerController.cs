@@ -179,7 +179,7 @@ public class GuildServerController : ControllerBase
     [HttpPost(nameof(IGuildServer.TransferLeadershipAsync))]
     public ValueTask<bool> TransferLeadershipAsync([FromBody] GuildLeadershipTransferArguments data)
     {
-        return this._guildServer.TransferLeadershipAsync(data.GuildId, data.CharacterName);
+        return this._guildServer.TransferLeadershipAsync(data.GuildId, data.CharacterName, data.ExpectedMaster);
     }
 
     /// <summary>

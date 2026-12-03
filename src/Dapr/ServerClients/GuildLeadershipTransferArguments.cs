@@ -9,4 +9,5 @@ namespace MUnique.OpenMU.ServerClients;
 /// </summary>
 /// <param name="GuildId">The guild identifier.</param>
 /// <param name="CharacterName">The character name of the new guild master.</param>
-public record GuildLeadershipTransferArguments(uint GuildId, string CharacterName);
+/// <param name="ExpectedMaster">The current guild master for a player-initiated transfer.</param>
+public record GuildLeadershipTransferArguments(uint GuildId, string CharacterName, Guid? ExpectedMaster = null);

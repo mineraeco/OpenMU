@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="GameConfiguration_TypeCaption" xml:space="preserve"><value>Configuração do jogo</value></data>
+  <data name="GameConfiguration_ExperienceRate_Caption" xml:space="preserve"><value>Taxa de experiência (XP)</value></data>
+  <data name="GameConfiguration_MasterExperienceRate_Caption" xml:space="preserve"><value>Taxa de experiência Master (XP)</value></data>
+  <data name="GameConfiguration_MaximumLevel_Caption" xml:space="preserve"><value>Nível máximo</value></data>
+  <data name="GameConfiguration_MaximumMasterLevel_Caption" xml:space="preserve"><value>Nível Master máximo</value></data>
+  <data name="GameConfiguration_MinimumMonsterLevelForMasterExperience_Caption" xml:space="preserve"><value>Nível mínimo do monstro para XP Master</value></data>
+  <data name="GameConfiguration_PreventExperienceOverflow_Caption" xml:space="preserve"><value>Descartar XP excedente ao subir de nível</value></data>
+  <data name="GameConfiguration_MaximumPartySize_Caption" xml:space="preserve"><value>Máximo de membros na party</value></data>
+  <data name="GameConfiguration_ExperienceFormula_Caption" xml:space="preserve"><value>Fórmula de experiência</value></data>
+  <data name="GameConfiguration_MasterExperienceFormula_Caption" xml:space="preserve"><value>Fórmula de experiência Master</value></data>
+  <data name="GameConfiguration_MaximumInventoryMoney_Caption" xml:space="preserve"><value>Limite de Zen no inventário</value></data>
+  <data name="GameConfiguration_MaximumVaultMoney_Caption" xml:space="preserve"><value>Limite de Zen no baú</value></data>
+  <data name="GameConfiguration_ClampMoneyOnPickup_Caption" xml:space="preserve"><value>Limitar Zen recolhido à capacidade do inventário</value></data>
+  <data name="GameConfiguration_ShouldDropMoney_Caption" xml:space="preserve"><value>Soltar Zen no chão</value></data>
+  <data name="GameConfiguration_ItemDropDuration_Caption" xml:space="preserve"><value>Duração do item no chão</value></data>
+  <data name="GameConfiguration_MaximumItemOptionLevelDrop_Caption" xml:space="preserve"><value>Nível máximo do adicional no drop</value></data>
+  <data name="GameConfiguration_ExcellentItemDropLevelDelta_Caption" xml:space="preserve"><value>Diferença de nível para drop Excellent</value></data>
+  <data name="GameConfiguration_ExcellentDropLevelBonus_Caption" xml:space="preserve"><value>Bônus de nível para cálculo de itens Excellent</value></data>
+  <data name="GameConfiguration_AncientDropLevelBonus_Caption" xml:space="preserve"><value>Bônus de nível para cálculo de itens Ancient</value></data>
+  <data name="GameConfiguration_InfoRange_Caption" xml:space="preserve"><value>Alcance de visão</value></data>
+  <data name="GameConfiguration_AreaSkillHitsPlayer_Caption" xml:space="preserve"><value>Habilidades de área atingem jogadores</value></data>
+  <data name="GameConfiguration_RecoveryInterval_Caption" xml:space="preserve"><value>Intervalo de recuperação</value></data>
+  <data name="GameConfiguration_MaximumLetters_Caption" xml:space="preserve"><value>Limite de cartas</value></data>
+  <data name="GameConfiguration_LetterSendPrice_Caption" xml:space="preserve"><value>Custo de envio de carta</value></data>
+  <data name="GameConfiguration_MaximumCharactersPerAccount_Caption" xml:space="preserve"><value>Limite de personagens por conta</value></data>
+  <data name="GameConfiguration_CharacterNameRegex_Caption" xml:space="preserve"><value>Expressão para nomes de personagens</value></data>
+  <data name="GameConfiguration_MaximumPasswordLength_Caption" xml:space="preserve"><value>Comprimento máximo da senha</value></data>
+  <data name="GameConfiguration_DamagePerOneItemDurability_Caption" xml:space="preserve"><value>Dano por ponto de durabilidade do item</value></data>
+  <data name="GameConfiguration_DamagePerOnePetDurability_Caption" xml:space="preserve"><value>Dano por ponto de durabilidade do pet</value></data>
+  <data name="GameConfiguration_HitsPerOneItemDurability_Caption" xml:space="preserve"><value>Golpes por ponto de durabilidade do item</value></data>
+</root>

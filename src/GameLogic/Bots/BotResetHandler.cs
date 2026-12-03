@@ -72,7 +72,7 @@ internal static class BotResetHandler
             return false;
         }
 
-        if (player.Level < configuration.RequiredLevel)
+        if (player.Level < (configuration.TierFor((int)attributes[Stats.IsVip])?.RequiredLevel ?? configuration.RequiredLevel))
         {
             return false;
         }
@@ -186,7 +186,7 @@ internal static class BotResetHandler
         }
 
         if (player.Money < resetProgression.RequiredZen
-            || (resetProgression.RequiredZen > 0 && !player.TryRemoveMoney(resetProgression.RequiredZen)))
+            || (resetProgression.RequiredZen > 0 && !player.TryRemoveMoney(checked((int)resetProgression.RequiredZen))))
         {
             return false;
         }

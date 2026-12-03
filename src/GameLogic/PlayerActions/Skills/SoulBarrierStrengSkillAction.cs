@@ -5,8 +5,6 @@
 namespace MUnique.OpenMU.GameLogic.PlayerActions.Skills;
 
 using System.Runtime.InteropServices;
-using MUnique.OpenMU.AttributeSystem;
-using MUnique.OpenMU.GameLogic.Attributes;
 using MUnique.OpenMU.GameLogic.Views.World;
 using MUnique.OpenMU.PlugIns;
 
@@ -18,9 +16,6 @@ using MUnique.OpenMU.PlugIns;
 [Guid("05fdea2a-ac92-4b2c-8305-001e97ec26a8")]
 public class SoulBarrierStrengSkillAction : TargetedSkillDefaultPlugin
 {
-    private const ushort SoulBarrierStrengSkilId = 403;
-    private const ushort SoulBarrierProficieSkilId = 404;
-
     /// <inheritdoc/>
     public override short Key => 403;
 
@@ -72,24 +67,7 @@ public class SoulBarrierStrengSkillAction : TargetedSkillDefaultPlugin
             return;
         }
 
-        if (skillEntry!.PowerUps is null)
-        {
-            player.CreateMagicEffectPowerUp(skillEntry);
-
-            var strengSkillLevel = skillId == SoulBarrierProficieSkilId ? player.SkillList!.GetSkill(SoulBarrierStrengSkilId) : skillEntry;
-            skillEntry.PowerUps =
-            [
-                .. skillEntry.PowerUps!,
-                (Stats.SoulBarrierManaTollPerHit, new AttributeRelationshipElement(
-                    [player.Attributes!.GetOrCreateAttribute(Stats.MaximumMana)],
-                    new ConstantElement(strengSkillLevel!.Level * 0.001f), // extra 0.1% per streng skill level
-                    InputOperator.Multiply)),
-            ];
-
-            skillEntry.PowerUpsPvp = skillEntry.PowerUps;
-        }
-
-        await AttackableExtensions.ApplyMagicEffectAsync(target, player, skillEntry).ConfigureAwait(false);
+        await AttackableExtensions.ApplyMagicEffectAsync(target, player, skillEntry!).ConfigureAwait(false);
         await player.ForEachWorldObserverAsync<IShowSkillAnimationPlugIn>(p => p.ShowSkillAnimationAsync(player, target, skill, true), true).ConfigureAwait(false);
     }
 }

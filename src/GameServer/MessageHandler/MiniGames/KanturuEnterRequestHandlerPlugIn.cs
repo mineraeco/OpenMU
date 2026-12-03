@@ -45,8 +45,18 @@ internal class KanturuEnterRequestHandlerPlugIn : ISubPacketHandlerPlugIn
     public async ValueTask HandlePacketAsync(Player player, Memory<byte> packet)
     {
         if (packet.Length < KanturuEnterRequest.Length
-            || player.SelectedCharacter?.CharacterClass is null
-            || !player.OpenedNpc.IsNpcOf<KanturuGatewayPlugIn>(player.GameContext))
+            || player.SelectedCharacter?.CharacterClass is null)
+        {
+            return;
+        }
+
+        if (player.CurrentMiniGame is KanturuContext game)
+        {
+            await game.EnterRefineryDoorAsync(player).ConfigureAwait(false);
+            return;
+        }
+
+        if (!player.OpenedNpc.IsNpcOf<KanturuGatewayPlugIn>(player.GameContext))
         {
             return;
         }

@@ -9,6 +9,9 @@ namespace MUnique.OpenMU.GameLogic.PlugIns;
 /// </summary>
 public class ItemExpirationConfiguration
 {
+    /// <summary>Gets or sets a value indicating whether expired items are removed.</summary>
+    public bool RemoveExpiredItems { get; set; }
+
     /// <summary>
     /// Gets or sets the time between two checks for expired items. An item expires on time, but the player
     /// is told and the client is updated at the next check.

@@ -26,6 +26,24 @@ using MUnique.OpenMU.PlugIns;
 [TestFixture]
 public class MoveItemActionTests
 {
+    /// <summary>Verifies the byte limit of a potion stack and conservation of the excess.</summary>
+    [TestCase(1, 255, 0)]
+    [TestCase(2, 255, 1)]
+    public async Task MergeAtPotionCapacityAsync(byte sourceCount, int expectedTarget, int expectedRemaining)
+    {
+        var player = await CreateTestPlayerAsync().ConfigureAwait(false);
+        var definition = CreateDefinition(1, 1, byte.MaxValue);
+        var source = CreateItem(definition, sourceCount);
+        var target = CreateItem(definition, 254);
+        await player.Inventory!.AddItemAsync(20, source).ConfigureAwait(false);
+        await player.Inventory.AddItemAsync(21, target).ConfigureAwait(false);
+
+        await new MoveItemAction().MoveItemAsync(player, 20, Storages.Inventory, 21, Storages.Inventory).ConfigureAwait(false);
+
+        Assert.That(player.Inventory.GetItem(21)?.Durability, Is.EqualTo(expectedTarget));
+        Assert.That(player.Inventory.GetItem(20)?.Durability ?? 0, Is.EqualTo(expectedRemaining));
+    }
+
     /// <summary>
     /// Verifies that a complete stack move consumes the source item.
     /// </summary>

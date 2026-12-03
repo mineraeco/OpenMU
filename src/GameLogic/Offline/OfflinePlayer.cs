@@ -9,6 +9,7 @@ using MUnique.OpenMU.GameLogic.MuHelper;
 using MUnique.OpenMU.GameLogic.Views;
 using MUnique.OpenMU.Pathfinding;
 using MUnique.OpenMU.PlugIns;
+using Nito.AsyncEx;
 
 /// <summary>
 /// An offline player that continues leveling after the real client disconnects.
@@ -54,7 +55,6 @@ public class OfflinePlayer : Player
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DeathRecord> _deathsByKiller = new();
 
     private OfflinePlayerMuHelper? _intelligence;
-    private Task? _intelligenceDisposeTask;
 
     /// <summary>
     /// The player who most recently attacked this bot, with the time of that attack. Written from the
@@ -137,6 +137,9 @@ public class OfflinePlayer : Player
     /// <see cref="Bots.BotPartyHandler"/> and executed with a human-like delay in the bot's tick.
     /// </summary>
     internal Bots.PendingPartyInvite? PendingPartyInvite { get; set; }
+
+    /// <summary>Gets the lock protecting the transition between a browser session and this offline session.</summary>
+    internal AsyncLock SessionTransition { get; } = new();
 
     /// <summary>
     /// Gets or sets the hunting ground or target this bot has claimed, or <c>null</c> if it has none.
@@ -455,31 +458,10 @@ public class OfflinePlayer : Player
         if (this._intelligence is { } intelligence)
         {
             this._intelligence = null;
-            this._intelligenceDisposeTask = Task.Run(async () =>
-            {
-                try
-                {
-                    await intelligence.DisposeAsync().ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    this.Logger.LogError(ex, "Error disposing intelligence for offline player {AccountLoginName}.", this.AccountLoginName);
-                }
-            });
+            await intelligence.DisposeAsync().ConfigureAwait(false);
         }
 
         await base.InternalDisconnectAsync().ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    protected override async ValueTask DisposeAsyncCore()
-    {
-        if (this._intelligenceDisposeTask is { } disposeTask)
-        {
-            await disposeTask.ConfigureAwait(false);
-        }
-
-        await base.DisposeAsyncCore().ConfigureAwait(false);
     }
 
     /// <inheritdoc />

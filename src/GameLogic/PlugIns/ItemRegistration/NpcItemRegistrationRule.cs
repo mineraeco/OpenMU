@@ -6,6 +6,7 @@ namespace MUnique.OpenMU.GameLogic.PlugIns.ItemRegistration;
 
 using System.ComponentModel.DataAnnotations;
 using MUnique.OpenMU.DataModel.Configuration;
+using MUnique.OpenMU.DataModel.Entities;
 
 /// <summary>
 /// Rule defining item registration settings for a specific NPC.
@@ -58,4 +59,11 @@ public class NpcItemRegistrationRule
     /// </summary>
     [Display(Name = nameof(MUnique.OpenMU.GameLogic.Properties.PlugInResources.NpcItemRegistrationRule_RewardDropItemGroup_Name), Description = nameof(MUnique.OpenMU.GameLogic.Properties.PlugInResources.NpcItemRegistrationRule_RewardDropItemGroup_Description), ResourceType = typeof(MUnique.OpenMU.GameLogic.Properties.PlugInResources))]
     public virtual DropItemGroup? RewardDropItemGroup { get; set; }
+
+    /// <summary>Checks whether this item can be counted and consumed by the NPC.</summary>
+    /// <param name="item">The inventory item.</param>
+    /// <returns>Whether this item matches the registration rule.</returns>
+    public bool Accepts(Item item) =>
+        item.Definition?.Group == this.AcceptedItemGroup && item.Definition.Number == this.AcceptedItemNumber
+        && (this is not { NpcNumber: 236, AcceptedItemGroup: 14, AcceptedItemNumber: 21 } || item.Level == 0);
 }

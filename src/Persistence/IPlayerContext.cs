@@ -15,6 +15,15 @@ using MUnique.OpenMU.Interfaces;
 public interface IPlayerContext : IContext
 {
     /// <summary>
+    /// Loads externally queued, unmodified reward items into the tracked character inventory queue.
+    /// </summary>
+    /// <param name="character">The online character.</param>
+    /// <param name="pendingIds">The waiting entries issued for the character.</param>
+    /// <param name="definitions">The item definitions from the active game configuration.</param>
+    /// <returns>A task that completes when the waiting entries are tracked.</returns>
+    ValueTask LoadQueuedRewardsAsync(Character character, Guid[] pendingIds, IEnumerable<DataModel.Configuration.Items.ItemDefinition> definitions) => ValueTask.CompletedTask;
+
+    /// <summary>
     /// Gets the letter body by the id of its header.
     /// </summary>
     /// <param name="headerId">The id of its header.</param>

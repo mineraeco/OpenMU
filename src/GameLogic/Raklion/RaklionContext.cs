@@ -80,6 +80,9 @@ public sealed class RaklionContext : IEventStateProvider, IDisposable
     /// </summary>
     public int RemainingSpiderEggs => this._spiderEggs.Keys.Count(egg => egg.IsAlive);
 
+    /// <summary>Gets the live egg count while players can enter and destroy eggs.</summary>
+    public int? AvailableEggs => this.State is RaklionState.Idle or RaklionState.Notify1 ? this.RemainingSpiderEggs : null;
+
     /// <inheritdoc />
     public bool IsEventRunning => this.State is >= RaklionState.Standby and < RaklionState.End;
 
@@ -107,7 +110,7 @@ public sealed class RaklionContext : IEventStateProvider, IDisposable
     /// </summary>
     internal bool CanSummon => this.GetMissingSummons().Any();
 
-    private bool IsSelupanDead => Volatile.Read(ref this._isSelupanDead) != 0;
+    private bool IsSelupanDead => Volatile.Read(ref this._isSelupanDead) != 0 || this._selupan is { IsAlive: false };
 
     /// <inheritdoc />
     public bool IsSpawnWaveActive(byte waveNumber) => false;

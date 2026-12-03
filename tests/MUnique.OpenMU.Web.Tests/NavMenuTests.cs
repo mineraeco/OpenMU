@@ -63,12 +63,12 @@ public class NavMenuTests
         Assert.That(inspect.QuerySelectorAll("a[href='network-analyzer']"), Has.Length.EqualTo(1));
         Assert.That(menu.FindAll("li.dropdown > div.show"), Is.Empty);
 
-        menu.FindAll("li.dropdown > a.dropdown-toggle")[0].Click();
+        menu.FindAll("li.dropdown > button.dropdown-toggle")[0].Click();
 
         Assert.That(menu.FindAll("li.dropdown")[0].ClassList, Does.Contain("expanded"));
         Assert.That(menu.FindAll("li.dropdown > div.show"), Has.Count.EqualTo(1));
 
-        menu.FindAll("li.dropdown > a.dropdown-toggle")[1].Click();
+        menu.FindAll("li.dropdown > button.dropdown-toggle")[1].Click();
 
         Assert.That(menu.FindAll("li.dropdown > div.show"), Has.Count.EqualTo(2));
     }

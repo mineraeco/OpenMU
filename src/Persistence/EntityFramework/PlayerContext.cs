@@ -32,6 +32,23 @@ internal class PlayerContext : CachingEntityFrameworkContext, IPlayerContext
     }
 
     /// <inheritdoc/>
+    public async ValueTask LoadQueuedRewardsAsync(DataModel.Entities.Character character, Guid[] pendingIds, IEnumerable<DataModel.Configuration.Items.ItemDefinition> definitions)
+    {
+        using var guard = await this.LockAsync(CancellationToken.None).ConfigureAwait(false);
+        var entries = await this.Context.Entry((Character)character).Collection(c => c.RawWaitingItems).Query()
+            .Where(w => pendingIds.Contains(w.Id))
+            .Include(w => w.RawItem)
+            .ToListAsync().ConfigureAwait(false);
+        foreach (var entry in entries)
+        {
+            if (entry.RawItem is { Definition: null, DefinitionId: { } id } item)
+            {
+                item.Definition = definitions.FirstOrDefault(d => d.GetId() == id);
+            }
+        }
+    }
+
+    /// <inheritdoc/>
     public async ValueTask<DataModel.Entities.LetterBody?> GetLetterBodyByHeaderIdAsync(Guid headerId, CancellationToken cancellationToken = default)
     {
         using var l = await this.LockAsync(cancellationToken).ConfigureAwait(false);

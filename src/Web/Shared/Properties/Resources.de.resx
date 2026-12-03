@@ -625,4 +625,10 @@ Stufe: {2} - {3}</value>
   <data name="ItemEdit_CannotBeTimeLimited" xml:space="preserve">
     <value>Dieser Gegenstand kann nicht zeitlich begrenzt sein: nur ein Gegenstand, der angelegt und nicht verbraucht wird und nach Ablauf fallen gelassen oder an einen NPC verkauft werden kann.</value>
   </data>
+  <data name="FilterFields" xml:space="preserve"><value>Felder filtern</value></data>
+  <data name="ProgressionSettings" xml:space="preserve"><value>Erfahrung und Stufen</value></data>
+  <data name="EconomySettings" xml:space="preserve"><value>Drops und Zen</value></data>
+  <data name="WorldSettings" xml:space="preserve"><value>Welteinstellungen</value></data>
+  <data name="ExperienceFormulas" xml:space="preserve"><value>Erfahrungsformeln</value></data>
+  <data name="ConfigurationCollections" xml:space="preserve"><value>Konfigurationsdaten</value></data>
 </root>

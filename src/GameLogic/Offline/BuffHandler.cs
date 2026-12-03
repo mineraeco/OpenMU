@@ -280,7 +280,7 @@ public sealed class BuffHandler
     /// <summary>
     /// Determines whether the buff should be applied to the player.
     /// Returns true if the effect is not yet active, or if it is active
-    /// and the periodic re-buff timer has triggered with <see cref="IMuHelperSettings.BuffOnDuration"/> enabled.
+    /// and the periodic re-buff timer has triggered with <see cref="IMuHelperSettings.BuffOnDuration"/> disabled.
     /// </summary>
     private bool NeedsBuff(IAttackable target, SkillEntry skillEntry)
     {
@@ -294,13 +294,13 @@ public sealed class BuffHandler
             return true;
         }
 
-        return this._config!.BuffOnDuration && this._buffTimerTriggered;
+        return !this._config!.BuffOnDuration && this._buffTimerTriggered;
     }
 
     /// <summary>
     /// Determines whether the buff should be applied to a party member.
     /// Returns true if the effect is not yet active, or if it is active
-    /// and the periodic re-buff timer has triggered with <see cref="IMuHelperSettings.BuffDurationForParty"/> enabled.
+    /// and the periodic re-buff timer has triggered with <see cref="IMuHelperSettings.BuffDurationForParty"/> disabled.
     /// </summary>
     private bool NeedsPartyBuff(IAttackable target, SkillEntry skillEntry)
     {
@@ -314,7 +314,7 @@ public sealed class BuffHandler
             return true;
         }
 
-        return this._config!.BuffDurationForParty && this._buffTimerTriggered;
+        return !this._config!.BuffDurationForParty && this._buffTimerTriggered;
     }
 
     /// <summary>

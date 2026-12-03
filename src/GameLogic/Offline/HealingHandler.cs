@@ -41,9 +41,6 @@ public sealed class HealingHandler
         ItemConstants.SmallManaPotion,
     ];
 
-    /// <summary>Drink a mana potion once mana falls below this share, so casters can keep casting.</summary>
-    private const int ManaThresholdPercent = 30;
-
     private static readonly ItemConsumeAction ConsumeAction = new();
 
     private readonly OfflinePlayer _player;
@@ -111,7 +108,7 @@ public sealed class HealingHandler
 
         double mana = attributes[Stats.CurrentMana];
         double maxMana = attributes[Stats.MaximumMana];
-        return maxMana > 0 && (mana * 100.0 / maxMana) <= ManaThresholdPercent;
+        return maxMana > 0 && (mana * 100.0 / maxMana) <= this._config!.ManaThresholdPercent;
     }
 
     private async ValueTask PerformPartyHealingAsync()

@@ -179,8 +179,10 @@ public class CastleSiegeRegistrationTests
     /// <summary>
     /// Verifies Sign of Lord validation, consumption, mark persistence, and registration-state queries.
     /// </summary>
-    [Test]
-    public async ValueTask MarkRegistrationConsumesValidSignOfLordAndPersistsCountAsync()
+    /// <param name="quantity">Number of signs in the submitted stack.</param>
+    [TestCase((byte)1)]
+    [TestCase((byte)255)]
+    public async ValueTask MarkRegistrationConsumesValidSignOfLordAndPersistsCountAsync(byte quantity)
     {
         const byte itemSlot = 20;
         var fixture = await CreateRegisteredFixtureAsync().ConfigureAwait(false);
@@ -188,6 +190,7 @@ public class CastleSiegeRegistrationTests
         var markView = fixture.Player.ViewPlugIns.GetPlugIn<ICastleSiegeMarkRegistrationResultPlugIn>()!;
         var item = fixture.Player.PersistenceContext.CreateNew<Item>();
         item.Definition = fixture.CastleSiegeConfiguration.SignOfLordItemDefinition;
+        item.Durability = quantity;
         item.Level = 2;
         await fixture.Player.Inventory!.AddItemAsync(itemSlot, item).ConfigureAwait(false);
 
@@ -201,17 +204,17 @@ public class CastleSiegeRegistrationTests
         item.Level = fixture.CastleSiegeConfiguration.SignOfLordItemLevel;
         await action.RegisterMarkAsync(fixture.Player, fixture.Context, itemSlot).ConfigureAwait(false);
         Mock.Get(markView).Verify(
-            plugIn => plugIn.ShowMarkRegistrationResultAsync(CastleSiegeMarkRegistrationResult.Success, GuildName, 1),
+            plugIn => plugIn.ShowMarkRegistrationResultAsync(CastleSiegeMarkRegistrationResult.Success, GuildName, quantity),
             Times.Once);
         Assert.That(fixture.Player.Inventory.GetItem(itemSlot), Is.Null);
-        Assert.That(fixture.Context.RegisteredGuilds[fixture.PersistentGuildId].Marks, Is.EqualTo(1));
+        Assert.That(fixture.Context.RegisteredGuilds[fixture.PersistentGuildId].Marks, Is.EqualTo(quantity));
 
         using var persistenceContext = fixture.PersistenceContextProvider.CreateNewTypedContext(
             typeof(CastleSiegeGuildRegistration),
             false,
             fixture.GameConfiguration);
         var registration = (await persistenceContext.GetAsync<CastleSiegeGuildRegistration>().ConfigureAwait(false)).Single();
-        Assert.That(registration.Marks, Is.EqualTo(1));
+        Assert.That(registration.Marks, Is.EqualTo(quantity));
 
         var stateView = fixture.Player.ViewPlugIns.GetPlugIn<ICastleSiegeRegistrationStatePlugIn>()!;
         await new CastleSiegeRegistrationStateAction().ShowStateAsync(fixture.Player, fixture.Context).ConfigureAwait(false);
@@ -219,7 +222,7 @@ public class CastleSiegeRegistrationTests
             plugIn => plugIn.ShowRegistrationStateAsync(
                 CastleSiegeRegistrationStateResult.Registered,
                 GuildName,
-                1,
+                quantity,
                 false,
                 1),
             Times.Once);

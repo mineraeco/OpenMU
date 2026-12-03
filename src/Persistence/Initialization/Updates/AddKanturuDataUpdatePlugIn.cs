@@ -54,20 +54,38 @@ public class AddKanturuDataUpdatePlugIn : UpdatePlugInBase
     public override bool IsMandatory => false;
 
     /// <inheritdoc />
-    public override int Version => 2;
+    public override int Version => 3;
 
     /// <inheritdoc />
     public override DateTime CreatedAt => new(2026, 08, 30, 0, 0, 0, DateTimeKind.Utc);
 
     /// <inheritdoc />
-    public override DateTime UpdatedAt => new(2026, 09, 30, 12, 0, 0, DateTimeKind.Utc);
+    public override DateTime UpdatedAt => new(2026, 12, 03, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <inheritdoc />
+    protected override ValueTask ApplyAsync(IContext context, GameConfiguration gameConfiguration, int? installedVersion)
+    {
+        if (installedVersion >= 2)
+        {
+            // Version 2 already migrated the scheduler. Preserve the owner's current timetable.
+            new KanturuInitializer(context, gameConfiguration).EnsureRefineryTerrain();
+            return ValueTask.CompletedTask;
+        }
+
+        return this.ApplyAsync(context, gameConfiguration);
+    }
 
     /// <inheritdoc />
     protected override ValueTask ApplyAsync(IContext context, GameConfiguration gameConfiguration)
     {
+        var initializer = new KanturuInitializer(context, gameConfiguration);
         if (!gameConfiguration.MiniGameDefinitions.Any(d => d.Type == MiniGameType.Kanturu))
         {
-            new KanturuInitializer(context, gameConfiguration).Initialize();
+            initializer.Initialize();
+        }
+        else
+        {
+            initializer.EnsureRefineryTerrain();
         }
 
         new KanturuContentSeeder(context, gameConfiguration).Seed();

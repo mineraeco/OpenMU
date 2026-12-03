@@ -159,6 +159,7 @@ internal sealed class PlayerMapTransitions
             return;
         }
 
+        await player.StopMuHelperAsync().ConfigureAwait(false);
         await this.PlaceAtGateAsync(gate).ConfigureAwait(false);
         player.CurrentMap = null; // Will be set again, when the client acknowledged the map change by F3 12 packet.
 

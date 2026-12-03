@@ -115,6 +115,35 @@ public class ResetProgressionCalculatorTest
         Assert.That(progression.TotalPointsAfterReset, Is.EqualTo(600));
     }
 
+    /// <summary>Checks the public server's marginal awards and Zen cost for the resulting reset number.</summary>
+    [TestCase(1, 500)]
+    [TestCase(2, 500)]
+    [TestCase(100, 500)]
+    [TestCase(101, 300)]
+    [TestCase(200, 300)]
+    [TestCase(201, 100)]
+    [TestCase(500, 100)]
+    [TestCase(501, 0)]
+    [TestCase(2148, 0)]
+    public void GraduatedRewardAndZenPrice(int nextReset, int points)
+    {
+        var config = new ResetConfiguration
+        {
+            RequiredMoney = 1_000_000,
+            MultiplyRequiredMoneyByResetCount = true,
+            PointsTiers =
+            [
+                new() { MinimumResetCount = 1, PointsGranted = 500 },
+                new() { MinimumResetCount = 101, PointsGranted = 300 },
+                new() { MinimumResetCount = 201, PointsGranted = 100 },
+                new() { MinimumResetCount = 501, PointsGranted = 0 },
+            ],
+        };
+        var result = ResetProgressionCalculator.Calculate(nextReset - 1, 0, config);
+        Assert.That(result.RequiredZen, Is.EqualTo(nextReset * 1_000_000L));
+        Assert.That(result.PointsForReset, Is.EqualTo(points));
+    }
+
     private ResetConfiguration CreateTieredConfiguration()
     {
         return new ResetConfiguration

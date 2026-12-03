@@ -48,7 +48,7 @@ internal class QuestBase : AccountInitializerBase
         character.Attributes.First(a => a.Definition == Stats.BaseAgility).Value += 200;
         character.Attributes.First(a => a.Definition == Stats.BaseVitality).Value += 100;
         character.Attributes.First(a => a.Definition == Stats.BaseEnergy).Value += 100;
-        character.LevelUpPoints -= 700;
+        character.LevelUpPoints = Math.Max(0, character.LevelUpPoints - 700);
         character.Inventory!.Items.Add(this.CreateWeapon(InventoryConstants.LeftHandSlot, 0, 0, 13, 4, true, false, Stats.ExcellentDamageChance)); // Exc Kris+13+16+L+ExcDmg
         character.Inventory.Items.Add(this.CreateArmorItem(InventoryConstants.ArmorSlot, 5, 8, Stats.ArmorDamageDecrease, 13, 4, true)); // Leather Armor
         character.Inventory.Items.Add(this.CreateArmorItem(InventoryConstants.HelmSlot, 5, 7, Stats.ArmorDamageDecrease, 13, 4, true)); // Leather Helm
@@ -70,7 +70,7 @@ internal class QuestBase : AccountInitializerBase
         character.Attributes.First(a => a.Definition == Stats.BaseAgility).Value += 200;
         character.Attributes.First(a => a.Definition == Stats.BaseVitality).Value += 100;
         character.Attributes.First(a => a.Definition == Stats.BaseEnergy).Value += 100;
-        character.LevelUpPoints -= 700;
+        character.LevelUpPoints = Math.Max(0, character.LevelUpPoints - 700);
         character.Inventory!.Items.Add(this.CreateWeapon(InventoryConstants.LeftHandSlot, 0, 0, 13, 4, true, false, Stats.ExcellentDamageChance)); // Exc Kris+13+16+L+ExcDmg
         character.Inventory.Items.Add(this.CreateWeapon(InventoryConstants.RightHandSlot, 1, 3, 13, 4, true, true, Stats.ExcellentDamageChance)); // Exc Tomahawk+13+16+L+ExcDmg
         character.Inventory.Items.Add(this.CreateArmorItem(InventoryConstants.ArmorSlot, 5, 8, Stats.ArmorDamageDecrease, 13, 4, true)); // Leather Armor
@@ -92,7 +92,7 @@ internal class QuestBase : AccountInitializerBase
         character.Attributes.First(a => a.Definition == Stats.BaseStrength).Value += 300;
         character.Attributes.First(a => a.Definition == Stats.BaseAgility).Value += 200;
         character.Attributes.First(a => a.Definition == Stats.BaseEnergy).Value += 700;
-        character.LevelUpPoints -= 1200; // for the added strength, agility, energy
+        character.LevelUpPoints = Math.Max(0, character.LevelUpPoints - 1200); // for the added strength, agility, energy
 
         character.Inventory!.Items.Add(this.CreateArmorItem(InventoryConstants.ArmorSlot, 7, 8, null, 13, 4, true));
         character.Inventory.Items.Add(this.CreateArmorItem(InventoryConstants.HelmSlot, 7, 7, null, 13, 4, true));
@@ -112,7 +112,7 @@ internal class QuestBase : AccountInitializerBase
         var character = this.CreateElf(CharacterClassNumber.FairyElf);
         character.Attributes.First(a => a.Definition == Stats.BaseStrength).Value += 200;
         character.Attributes.First(a => a.Definition == Stats.BaseAgility).Value += 600;
-        character.LevelUpPoints -= 800; // for the added strength and agility
+        character.LevelUpPoints = Math.Max(0, character.LevelUpPoints - 800); // for the added strength and agility
 
         character.Inventory!.Items.Add(this.CreateWeapon(1, (int)ItemGroups.Bows, 6, 13, 4, true, true));
         character.Inventory.Items.Add(this.CreateArrows(0));

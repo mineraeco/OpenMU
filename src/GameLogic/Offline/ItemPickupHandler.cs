@@ -4,6 +4,7 @@
 
 namespace MUnique.OpenMU.GameLogic.Offline;
 
+using MUnique.OpenMU.DataModel;
 using MUnique.OpenMU.DataModel.Configuration.Items;
 using MUnique.OpenMU.DataModel.Entities;
 using MUnique.OpenMU.GameLogic.MuHelper;
@@ -192,6 +193,24 @@ public sealed class ItemPickupHandler
                    || Bots.BotJewelHandler.WantsMoreOf(this._player, item);
         }
 
+        if (item.IsWearable())
+        {
+            if (this._config.RequireLuck && !item.ItemOptions.Any(o => o.ItemOption?.OptionType == ItemOptionTypes.Luck))
+            {
+                return false;
+            }
+
+            if (this._config.RequireOption && !item.ItemOptions.Any(o => o.ItemOption?.OptionType == ItemOptionTypes.Option && o.Level > 0))
+            {
+                return false;
+            }
+
+            if (this._config.PickLevel380 && item.IsGuardian())
+            {
+                return true;
+            }
+        }
+
         var isAncient = item.ItemSetGroups.Any(s => s.AncientSetDiscriminator != 0);
         var isExcellent = item.ItemOptions.Any(o => o.ItemOption?.OptionType == ItemOptionTypes.Excellent);
         if ((this._config.PickAncient && isAncient) || (this._config.PickExcellent && isExcellent))
@@ -225,9 +244,14 @@ public sealed class ItemPickupHandler
             return true;
         }
 
-        if (this._config.PickExtraItems && item.Definition is { } definition)
+        if (this._config.PickExtraItems && item.Definition is not null)
         {
-            return this._config.ExtraItemNames.Any(name => definition.Name.ToString()?.Contains(name, StringComparison.OrdinalIgnoreCase) ?? false);
+            if (this._config.ExtraItemFilters is { } filters)
+            {
+                return filters.Any(rule => rule.Matches(item, this._player.Culture));
+            }
+
+            return this._config.ExtraItemNames.Any(name => MuHelperItemFilter.MatchesName(item, this._player.Culture, name));
         }
 
         return false;

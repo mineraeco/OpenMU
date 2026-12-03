@@ -1506,7 +1506,7 @@
     <value>Duração da queda do item (segundos)</value>
   </data>
   <data name="ItemDrops" xml:space="preserve">
-    <value>Quedas de itens</value>
+    <value>Drops de itens</value>
   </data>
   <data name="ItemDropsPageDescription" xml:space="preserve">
     <value>Configure todos os itens descartados em uma página. As alterações só são aplicadas após salvar.</value>
@@ -2796,5 +2796,15 @@
   </data>
   <data name="Configure" xml:space="preserve">
     <value>Configurar</value>
+  </data>
+  <data name="SearchConfiguration" xml:space="preserve"><value>Buscar na configuração</value></data>
+  <data name="CashShopSelectPackage" xml:space="preserve">
+    <value>Selecionar pacote {0}</value>
+  </data>
+  <data name="CashShopDeleteSelectedPackages" xml:space="preserve">
+    <value>Excluir pacotes selecionados</value>
+  </data>
+  <data name="CashShopDeleteSelectedPackagesQuestion" xml:space="preserve">
+    <value>Remover {0} pacote(s) selecionado(s) do catálogo? A exclusão será aplicada ao salvar.</value>
   </data>
 </root>

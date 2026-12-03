@@ -4,6 +4,7 @@
 
 namespace MUnique.OpenMU.Tests;
 
+using MUnique.OpenMU.DataModel.Configuration;
 using MUnique.OpenMU.GameLogic.MiniGames.Kanturu;
 
 /// <summary>
@@ -12,6 +13,26 @@ using MUnique.OpenMU.GameLogic.MiniGames.Kanturu;
 [TestFixture]
 public class KanturuBarrierAreaHelperTests
 {
+    /// <summary>Opening the refinery only clears walls removed in its terrain variant.</summary>
+    [Test]
+    public void GetWallChanges_PreservesPermanentWallsAndNonWallFlags()
+    {
+        const int width = 256;
+        const byte wall = (byte)TerrainAttributeType.Blocked;
+        const byte hole = (byte)TerrainAttributeType.NoGround;
+        var closed = new byte[3 + (width * width)];
+        var open = new byte[closed.Length];
+        var row = 3 + (145 * width);
+        closed[row + 77] = open[row + 77] = wall;
+        closed[row + 78] = closed[row + 79] = wall;
+        closed[row + 80] = hole;
+        closed[row + 255] = wall;
+
+        var changes = KanturuBarrierAreaHelper.GetWallChanges(closed, open, []);
+        var cells = KanturuBarrierAreaHelper.EnumerateCells(changes);
+        Assert.That(cells, Is.EquivalentTo(new[] { ((byte)78, (byte)145), ((byte)79, (byte)145), ((byte)255, (byte)145) }));
+    }
+
     /// <summary>
     /// Tests that a single cell area returns exactly that cell.
     /// </summary>

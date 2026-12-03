@@ -21,39 +21,59 @@ public class GuildRequestAction
     /// <param name="guildMasterId">The guild master identifier.</param>
     public async ValueTask RequestGuildAsync(Player player, ushort guildMasterId)
     {
-        if (player.Level < 6)
-        {
-            await player.InvokeViewPlugInAsync<IGuildJoinResponsePlugIn>(p => p.ShowGuildJoinResponseAsync(GuildRequestAnswerResult.MinimumLevel6)).ConfigureAwait(false);
-            return;
-        }
-
-        if (player.GuildStatus is not null)
-        {
-            await player.InvokeViewPlugInAsync<IGuildJoinResponsePlugIn>(p => p.ShowGuildJoinResponseAsync(GuildRequestAnswerResult.AlreadyHaveGuild)).ConfigureAwait(false);
-            return;
-        }
-
-        var guildMaster = player.CurrentMap?.GetObject(guildMasterId) as Player;
-
-        if (guildMaster?.GuildStatus?.Position != GuildPosition.GuildMaster)
-        {
-            await player.InvokeViewPlugInAsync<IGuildJoinResponsePlugIn>(p => p.ShowGuildJoinResponseAsync(GuildRequestAnswerResult.NotTheGuildMaster)).ConfigureAwait(false);
-            return; // targeted player not in a guild or not the guild master
-        }
-
-        if (await IsGuildJoinDeniedAsync(player, guildMaster).ConfigureAwait(false))
+        if (player.CurrentMap?.GetObject(guildMasterId) is not Player target || target == player)
         {
             return;
         }
 
-        if (guildMaster.LastGuildRequester != null || player.PlayerState.CurrentState != PlayerState.EnteredWorld)
+        var inviting = player.GuildStatus?.Position == GuildPosition.GuildMaster;
+        var master = inviting ? player : target;
+        var member = inviting ? target : player;
+        var error = CheckParticipants(master, member);
+        if (error is not null)
+        {
+            await player.InvokeViewPlugInAsync<IGuildJoinResponsePlugIn>(p => p.ShowGuildJoinResponseAsync(error.Value)).ConfigureAwait(false);
+            return;
+        }
+
+        var request = GuildMembershipRequest.Create(player, master, member);
+        if (request is null || await IsGuildJoinDeniedAsync(member, master).ConfigureAwait(false) || !request.IsCurrent)
+        {
+            return;
+        }
+
+        if (!target.TrySetGuildRequest(request))
         {
             await player.InvokeViewPlugInAsync<IGuildJoinResponsePlugIn>(p => p.ShowGuildJoinResponseAsync(GuildRequestAnswerResult.GuildMasterOrRequesterIsBusy)).ConfigureAwait(false);
             return;
         }
 
-        guildMaster.LastGuildRequester = player;
-        await guildMaster.InvokeViewPlugInAsync<IShowGuildJoinRequestPlugIn>(p => p.ShowGuildJoinRequestAsync(player)).ConfigureAwait(false);
+        await target.InvokeViewPlugInAsync<IShowGuildJoinRequestPlugIn>(p => p.ShowGuildJoinRequestAsync(player)).ConfigureAwait(false);
+    }
+
+    /// <summary>Checks the current character roles and interaction state for either request direction.</summary>
+    /// <param name="master">The guild master.</param>
+    /// <param name="member">The prospective member.</param>
+    internal static GuildRequestAnswerResult? CheckParticipants(Player master, Player member)
+    {
+        if (member.GuildStatus is not null)
+        {
+            return GuildRequestAnswerResult.AlreadyHaveGuild;
+        }
+
+        if (master.GuildStatus?.Position != GuildPosition.GuildMaster)
+        {
+            return GuildRequestAnswerResult.NotTheGuildMaster;
+        }
+
+        if (master.SelectedCharacter is null || member.SelectedCharacter is null || master.CurrentMap is null
+            || master.CurrentMap != member.CurrentMap || !master.IsInRange(member, 10)
+            || master.PlayerState.CurrentState != PlayerState.EnteredWorld || member.PlayerState.CurrentState != PlayerState.EnteredWorld)
+        {
+            return GuildRequestAnswerResult.GuildMasterOrRequesterIsBusy;
+        }
+
+        return member.Level < 6 ? GuildRequestAnswerResult.MinimumLevel6 : null;
     }
 
     /// <summary>

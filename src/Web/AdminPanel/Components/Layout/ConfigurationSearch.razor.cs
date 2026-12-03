@@ -23,6 +23,7 @@ public partial class ConfigurationSearch : IDisposable
     private readonly Debouncer _searchDebouncer = new(200);
     private readonly List<ConfigurationSearchEntry> _searchResults = new();
 
+    private ElementReference _searchInput;
     private bool _isLoading;
     private string _searchText = string.Empty;
     private IReadOnlyList<ConfigurationSearchEntry> _searchEntries = Array.Empty<ConfigurationSearchEntry>();
@@ -151,22 +152,19 @@ public partial class ConfigurationSearch : IDisposable
         return Task.CompletedTask;
     }
 
-    private async Task OnSearchBlurAsync(FocusEventArgs e)
+    private async Task OnContainerKeyDownAsync(KeyboardEventArgs args)
     {
-        this.Logger.LogDebug("Search input blurred, event type: {EventType}", e.Type);
-        await Task.Delay(100).ConfigureAwait(true);
-        this._searchResults.Clear();
+        if (args.Key == "Escape")
+        {
+            this._searchText = string.Empty;
+            this._searchResults.Clear();
+            await this._searchInput.FocusAsync().ConfigureAwait(false);
+        }
     }
 
     private Task OnSearchKeyDownAsync(KeyboardEventArgs args)
     {
-        if (string.Equals(args.Key, "Escape", StringComparison.Ordinal))
-        {
-            this._searchText = string.Empty;
-            this._searchResults.Clear();
-        }
-        else if (string.Equals(args.Key, "Enter", StringComparison.Ordinal)
-                 && this._searchResults.FirstOrDefault() is { } firstResult)
+        if (args.Key == "Enter" && this._searchResults.FirstOrDefault() is { } firstResult)
         {
             this.NavigateToResult(firstResult);
         }
@@ -216,6 +214,6 @@ public partial class ConfigurationSearch : IDisposable
         this._searchText = string.Empty;
         this._searchResults.Clear();
         this.NavigationHistory.Clear();
-        this.NavigationManager.NavigateTo(entry.Url);
+        this.NavigationManager.NavigateTo(entry.Url.TrimStart('/'));
     }
 }

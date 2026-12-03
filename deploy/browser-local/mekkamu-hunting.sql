@@ -1,0 +1,244 @@
+BEGIN;
+CREATE TEMP TABLE hunt_changed (n integer) ON COMMIT DROP;
+
+-- Scope the MekkaMU overrides to the Season Six configuration used by the local stack.
+CREATE TEMP TABLE hunt_config ON COMMIT DROP AS
+SELECT "GameConfigurationId" AS id FROM config."AttributeDefinition"
+WHERE "Id"='195474d6-59a2-4033-9c30-8628ecc0097e';
+
+-- Kalima's countdown begins when the map schedules the dead monster's respawn.
+WITH updated AS (
+ UPDATE config."MonsterDefinition" m SET "RespawnDelay" = boss.delay
+ FROM hunt_config c, (VALUES (161, interval '1 hour'), (181, interval '1 hour'),
+   (189, interval '1 hour'), (197, interval '1 hour'), (267, interval '1 hour'),
+   (338, interval '90 minutes'), (275, interval '2 hours')) AS boss(number, delay)
+ WHERE m."GameConfigurationId" = c.id AND m."Number" = boss.number
+   AND m."RespawnDelay" IS DISTINCT FROM boss.delay RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+-- Replace the White Wizard's guaranteed loose Bless with one +0 Lahap bundle (ten jewels).
+CREATE TEMP TABLE wizard_bundles ON COMMIT DROP AS
+SELECT g."Id" AS bag, mix."MixedJewelId" AS item
+FROM hunt_config c
+JOIN config."MonsterDefinition" m ON m."GameConfigurationId" = c.id AND m."Number" = 135
+JOIN config."DropItemGroup" g ON g."MonsterId" = m."Id" AND g."Chance" = 1
+    AND split_part(g."Description", '||', 1) IN ('Jewel of Bless from White Wizard', 'White Wizard jewel bundle')
+JOIN config."JewelMix" mix ON mix."GameConfigurationId" = c.id AND mix."Number" IN (0,1,2,3,4,6,7);
+
+WITH updated AS (
+ UPDATE config."DropItemGroup" g SET "Description" = 'White Wizard jewel bundle', "ItemLevel" = 0
+ WHERE g."Id" IN (SELECT bag FROM wizard_bundles)
+   AND (g."Description",g."ItemLevel") IS DISTINCT FROM ('White Wizard jewel bundle',0) RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+WITH removed AS (
+ DELETE FROM config."DropItemGroupItemDefinition" link WHERE link."DropItemGroupId" IN (SELECT bag FROM wizard_bundles)
+ AND NOT EXISTS (SELECT FROM wizard_bundles b WHERE b.bag = link."DropItemGroupId" AND b.item = link."ItemDefinitionId") RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM removed;
+WITH added AS (
+ INSERT INTO config."DropItemGroupItemDefinition" ("DropItemGroupId","ItemDefinitionId")
+ SELECT bag,item FROM wizard_bundles ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
+-- The Season Six Blood Castles already award one Chaos to each surviving winner.
+-- Give each additional jewel its own single-item group so the quantities are guaranteed.
+CREATE TEMP TABLE blood_castle_jewels ON COMMIT DROP AS
+SELECT c.id AS cfg, i."Id" AS item, md5('mekka/blood-castle/' || i."Id")::uuid AS bag,
+       split_part(i."Name", '||', 1) AS name, jewel.amount
+FROM hunt_config c
+JOIN config."ItemDefinition" i ON i."GameConfigurationId" = c.id AND i."Group" = 14
+JOIN (VALUES (13, 5), (14, 3), (22, 1)) AS jewel(number, amount) ON jewel.number = i."Number";
+
+WITH added AS (
+    INSERT INTO config."DropItemGroup" ("Id", "GameConfigurationId", "Description", "ItemType", "ItemLevel", "Chance")
+    SELECT bag, cfg, 'Blood Castle - ' || name, 0, 0, 1 FROM blood_castle_jewels
+    ON CONFLICT ("Id") DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
+WITH added AS (
+    INSERT INTO config."DropItemGroupItemDefinition" ("DropItemGroupId", "ItemDefinitionId")
+    SELECT bag, item FROM blood_castle_jewels ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
+WITH updated AS (
+    INSERT INTO config."MiniGameReward" AS reward
+        ("Id", "MiniGameDefinitionId", "ItemRewardId", "RewardType", "RequiredSuccess", "RewardAmount")
+    SELECT md5(d."Id"::text || j.bag)::uuid, d."Id", j.bag, 5, 20, j.amount
+    FROM config."MiniGameDefinition" d JOIN blood_castle_jewels j ON j.cfg = d."GameConfigurationId"
+    WHERE d."Type" = 2  -- BloodCastle; ItemDrop to WinnerOrInWinningParty | Alive
+    ON CONFLICT ("Id") DO UPDATE SET "RewardAmount" = excluded."RewardAmount"
+    WHERE reward."RewardAmount" <> excluded."RewardAmount" RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+-- System.Text.Json requires reference metadata before ordinary keys. A jsonb cast
+-- alone puts the invasion mob's X and Y before its $id, invalidating the schedule.
+CREATE OR REPLACE FUNCTION pg_temp.plugin_json(value jsonb) RETURNS json
+LANGUAGE plpgsql IMMUTABLE STRICT AS $format$
+BEGIN
+ CASE jsonb_typeof(value)
+ WHEN 'object' THEN
+   RETURN (SELECT coalesce(json_object_agg(key, pg_temp.plugin_json(entry) ORDER BY
+     CASE key WHEN '$id' THEN 0 WHEN '$ref' THEN 1 WHEN '$type' THEN 2 ELSE 3 END, key), '{}'::json)
+     FROM jsonb_each(value) AS obj(key,entry));
+ WHEN 'array' THEN
+   RETURN (SELECT coalesce(json_agg(pg_temp.plugin_json(entry) ORDER BY i), '[]'::json)
+     FROM jsonb_array_elements(value) WITH ORDINALITY AS arr(entry,i));
+ ELSE RETURN value::json;
+ END CASE;
+END
+$format$;
+
+-- The Golden Invasion starts on every even hour of the channel's local day.
+WITH golden AS (
+ SELECT p."Id", p."CustomConfiguration"::jsonb AS settings
+ FROM config."PlugInConfiguration" p JOIN hunt_config c ON c.id=p."GameConfigurationId"
+ WHERE p."TypeId"='06d18a9e-2919-4c17-9dbc-6e4f7756495c'
+), timetable AS (
+ SELECT jsonb_agg(to_char(make_time(hour, 0, 0), 'HH24:MI:SS') ORDER BY hour) AS times
+ FROM generate_series(0,22,2) AS hours(hour)
+), updated AS (
+ UPDATE config."PlugInConfiguration" p SET "CustomConfiguration"=g.rules FROM (
+    SELECT "Id", pg_temp.plugin_json(jsonb_set(settings - 'RepeatInterval',
+       CASE WHEN jsonb_typeof(settings->'Timetable')='object' THEN ARRAY['Timetable','$values']
+            ELSE ARRAY['Timetable'] END, timetable.times))::text AS rules FROM golden CROSS JOIN timetable
+ ) g WHERE p."Id"=g."Id" AND p."CustomConfiguration" IS DISTINCT FROM g.rules RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH settings(type_id, rules) AS (VALUES
+ ('c5a1e7d3-8b24-4f69-9e0a-6d3b2f7c4e18'::uuid, '{"HatcheryOpenDelay":"06:00:00"}'::jsonb),
+ ('b57d7832-a072-4d83-a45d-8ee6ab42babe'::uuid, '{"ExcellentPercent":100,"ExcellentOptions":1,"SecondExcellentOptionPercent":50,"LuckPercent":50}'::jsonb),
+ ('9b30d906-f194-422b-8e4d-0ad9bb360744'::uuid, jsonb_build_object('BoxMaps', jsonb_build_array(0,1,2,3,4,6,7,8,10,24,25,26,27,28,29,30,33,34,36,37,38,41,51,56,57,63), 'BoxChance', 1.0/300, 'SignOfLordChance', 0.00001)),
+ ('48008f98-f685-4e3a-b32e-ac3775fbe4ab'::uuid, jsonb_build_object('LuckPercent', 100)),
+ ('3d15d55d-eefe-4b5f-89b1-6934ab3f0bee'::uuid, jsonb_build_object('AdditionalKundunLuckChance', 1.0/3))),
+updated AS (
+ UPDATE config."PlugInConfiguration" p SET "CustomConfiguration"=(coalesce(p."CustomConfiguration"::jsonb,'{}') || s.rules)::text
+ FROM settings s, hunt_config c WHERE p."GameConfigurationId"=c.id AND p."TypeId"=s.type_id
+ AND NOT coalesce(p."CustomConfiguration"::jsonb,'{}') @> s.rules RETURNING 1)
+INSERT INTO hunt_changed SELECT * FROM updated;
+
+-- The marketplace is accessible from the HUD. Disable its former warp NPC on both maps.
+WITH updated AS (
+ UPDATE config."MonsterDefinition" n SET "IsActive"=false FROM hunt_config c
+ WHERE n."GameConfigurationId"=c.id AND n."Number"=547 AND n."IsActive" RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+-- Existing installations store the registration rules as a JSON array, optionally wrapped by the serializer.
+WITH registration AS (
+ SELECT p."Id", p."CustomConfiguration"::jsonb AS settings
+ FROM config."PlugInConfiguration" p JOIN hunt_config c ON c.id=p."GameConfigurationId"
+ WHERE p."TypeId"='e3d4c5b6-a789-4012-b345-c67890d1e2f3'
+), collections AS (
+ SELECT *, CASE WHEN jsonb_typeof(settings->'Rules')='array' THEN ARRAY['Rules']
+                ELSE ARRAY['Rules','$values'] END AS path FROM registration
+), rewards AS (
+ SELECT c."Id", jsonb_set(c.settings, c.path, jsonb_agg(
+   CASE WHEN rule @> '{"NpcNumber":236,"AcceptedItemGroup":14,"AcceptedItemNumber":21}'
+        THEN rule || '{"RewardZen":100000000}'::jsonb ELSE rule END ORDER BY position)) AS settings
+ FROM collections c CROSS JOIN LATERAL jsonb_array_elements(c.settings #> c.path) WITH ORDINALITY AS entry(rule, position)
+ GROUP BY c."Id", c.settings, c.path
+), updated AS (
+ UPDATE config."PlugInConfiguration" p SET "CustomConfiguration"=r.settings::text FROM rewards r
+ WHERE p."Id"=r."Id" AND p."CustomConfiguration"::jsonb IS DISTINCT FROM r.settings RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH updated AS (
+ UPDATE config."ItemDefinition" i SET "Durability"=255 FROM hunt_config c
+ WHERE i."GameConfigurationId"=c.id AND (i."Group",i."Number")=(14,21) AND i."Durability"<>255 RETURNING 1)
+INSERT INTO hunt_changed SELECT * FROM updated;
+
+-- Refinery materials use the same weighted monster drop roll and player bonuses as normal jewels.
+-- The canonical jewel group is created with SetGuid(4). Read its configured rate on each start.
+CREATE TEMP TABLE hunt_refinery ON COMMIT DROP AS
+SELECT c.id AS cfg, i."Id" AS item, md5('mekka/refinery/' || i."Id")::uuid AS bag,
+       i."Number" = 41 AS genstone, source."Chance" / 2 AS chance, wolf."Value"::integer AS minimum_level
+FROM hunt_config c
+JOIN config."DropItemGroup" source ON source."GameConfigurationId" = c.id AND source."Id" = '00000200-0004-0000-0000-000000000000'
+JOIN config."MonsterDefinition" m ON m."GameConfigurationId" = c.id AND m."Number" = 351
+JOIN config."MonsterAttribute" wolf ON wolf."MonsterDefinitionId" = m."Id" AND wolf."AttributeDefinitionId" = '560931ad-0901-4342-b7f4-fd2e2fcc0563'
+JOIN config."ItemDefinition" i ON i."GameConfigurationId" = c.id AND (i."Group", i."Number") IN ((14,41), (13,38));
+
+-- Explicit map groups also check the item's own DropLevel. The original Genstone floor was 150.
+WITH updated AS (
+ UPDATE config."ItemDefinition" i SET "DropLevel" = r.minimum_level
+ FROM hunt_refinery r WHERE r.genstone AND i."Id" = r.item AND i."DropLevel" <> r.minimum_level RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH updated AS (
+ INSERT INTO config."DropItemGroup" ("Id","GameConfigurationId","Description","ItemType","ItemLevel","Chance","MinimumMonsterLevel")
+ SELECT bag, cfg, CASE WHEN genstone THEN 'Genstone' ELSE 'Moonstone Pendant' END, 6, 0, chance,
+        CASE WHEN genstone THEN minimum_level END FROM hunt_refinery
+ ON CONFLICT ("Id") DO UPDATE SET "Chance" = excluded."Chance", "MinimumMonsterLevel" = excluded."MinimumMonsterLevel"
+ WHERE (config."DropItemGroup"."Chance", config."DropItemGroup"."MinimumMonsterLevel")
+ IS DISTINCT FROM (excluded."Chance", excluded."MinimumMonsterLevel") RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH added AS (
+ INSERT INTO config."DropItemGroupItemDefinition" ("DropItemGroupId","ItemDefinitionId")
+ SELECT bag, item FROM hunt_refinery ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
+WITH added AS (
+ INSERT INTO config."GameMapDefinitionDropItemGroup" ("GameMapDefinitionId","DropItemGroupId")
+ SELECT m."Id", r.bag FROM hunt_refinery r JOIN config."GameMapDefinition" m ON m."GameConfigurationId" = r.cfg
+ WHERE r.genstone OR m."Number" = 38 ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
+-- Budge Dragon previously dropped the base Box of Luck. Add the three missing Golden groups
+-- using the same guaranteed box and localized descriptions as their existing tier counterparts.
+CREATE TEMP TABLE hunt_goldens ON COMMIT DROP AS
+SELECT m."Id" AS monster,c.id AS cfg,box."Id" AS box,source."Description" AS label,source."ItemLevel" AS lvl,
+ coalesce(existing."Id",md5('mekka/golden-kundun/'||m."Id")::uuid) AS bag
+FROM (VALUES (43,78),(54,78),(81,53),(83,79)) AS tier(monster_no,template_no)
+CROSS JOIN hunt_config c
+JOIN config."ItemDefinition" box ON box."GameConfigurationId"=c.id AND (box."Group",box."Number")=(14,11)
+JOIN config."MonsterDefinition" m ON m."GameConfigurationId"=c.id AND m."Number"=tier.monster_no
+JOIN config."MonsterDefinition" template ON template."GameConfigurationId"=c.id AND template."Number"=tier.template_no
+JOIN config."DropItemGroup" source ON source."MonsterId"=template."Id" AND source."Chance"=1
+JOIN config."DropItemGroupItemDefinition" line ON line."DropItemGroupId"=source."Id" AND line."ItemDefinitionId"=box."Id"
+LEFT JOIN config."DropItemGroup" existing ON existing."MonsterId"=m."Id" AND EXISTS (
+ SELECT FROM config."DropItemGroupItemDefinition" l WHERE l."DropItemGroupId"=existing."Id" AND l."ItemDefinitionId"=box."Id");
+WITH updated AS (
+ INSERT INTO config."DropItemGroup" ("Id","MonsterId","GameConfigurationId","Description","ItemLevel","ItemType","Chance")
+ SELECT bag,monster,cfg,label,lvl,0,1 FROM hunt_goldens
+ ON CONFLICT ("Id") DO UPDATE SET "Description"=excluded."Description","ItemLevel"=excluded."ItemLevel","Chance"=1
+ WHERE (config."DropItemGroup"."Description",config."DropItemGroup"."ItemLevel",config."DropItemGroup"."Chance")
+ IS DISTINCT FROM (excluded."Description",excluded."ItemLevel",1) RETURNING 1)
+INSERT INTO hunt_changed SELECT * FROM updated;
+WITH added AS (INSERT INTO config."DropItemGroupItemDefinition" ("DropItemGroupId","ItemDefinitionId")
+ SELECT bag,box FROM hunt_goldens ON CONFLICT DO NOTHING RETURNING 1) INSERT INTO hunt_changed SELECT * FROM added;
+WITH added AS (INSERT INTO config."MonsterDefinitionDropItemGroup" ("MonsterDefinitionId","DropItemGroupId")
+ SELECT monster,bag FROM hunt_goldens ON CONFLICT DO NOTHING RETURNING 1) INSERT INTO hunt_changed SELECT * FROM added;
+
+-- The hunting plugin rolls these ingredients once per kill. Unlink the old weighted groups.
+WITH removed AS (DELETE FROM config."GameMapDefinitionDropItemGroup" m USING config."DropItemGroup" g
+WHERE m."DropItemGroupId"=g."Id" AND (
+  (g."Description" IN ('Heart of Love','Silver Medal','Gold Medal') AND EXISTS (
+    SELECT FROM config."DropItemGroupItemDefinition" l JOIN config."ItemDefinition" i ON i."Id"=l."ItemDefinitionId"
+    WHERE l."DropItemGroupId"=g."Id" AND (i."Group",i."Number")=(14,11)))
+  OR (split_part(g."Description",'||',1)='Flame of Condor' AND EXISTS (
+    SELECT FROM config."DropItemGroupItemDefinition" l JOIN config."ItemDefinition" i ON i."Id"=l."ItemDefinitionId"
+    WHERE l."DropItemGroupId"=g."Id" AND (i."Group",i."Number")=(13,52)))) RETURNING 1) INSERT INTO hunt_changed SELECT * FROM removed;
+CREATE TEMP TABLE hunt_boxes ON COMMIT DROP AS
+SELECT g."Id" AS gear, b."Id" AS box, b."GameConfigurationId" AS cfg, g."SourceItemLevel" AS variant,g."DropEffect" AS effect,
+ md5('mekka/imp/'||g."Id")::uuid AS imp, coalesce(j."Id",md5('mekka/jewels/'||g."Id")::uuid) AS jewels
+FROM config."ItemDropItemGroup" g JOIN config."ItemDefinition" b ON b."Id"=g."ItemDefinitionId"
+LEFT JOIN config."ItemDropItemGroup" j ON j."ItemDefinitionId"=b."Id" AND j."SourceItemLevel"=g."SourceItemLevel" AND split_part(j."Description",'||',1) IN ('Heart of Love (Jewels etc.)','Hunting jewels')
+WHERE (b."Group",b."Number")=(14,11) AND g."ItemType"=3 AND g."SourceItemLevel" IN (3,5,6) AND g."MaximumLevel">0;
+WITH updated AS (UPDATE config."ItemDropItemGroup" g SET "MinimumLevel"=7,"MaximumLevel"=9,"Chance"=0.40 FROM hunt_boxes h WHERE g."Id"=h.gear AND (g."MinimumLevel",g."MaximumLevel",g."Chance") IS DISTINCT FROM (7,9,0.40) RETURNING 1) INSERT INTO hunt_changed SELECT * FROM updated;
+WITH updated AS (INSERT INTO config."ItemDropItemGroup" ("Id","ItemDefinitionId","Description","Chance","ItemType","SourceItemLevel","DropEffect","MoneyAmount","MinimumLevel","MaximumLevel","RequiredCharacterLevel")
+SELECT x.id,h.box,x.label,x.chance,3,h.variant,h.effect,0,0,0,0 FROM hunt_boxes h
+CROSS JOIN LATERAL (VALUES(h.imp,'Hunting imp',0.10),(h.jewels,'Hunting jewels',0.15)) x(id,label,chance)
+ON CONFLICT ("Id") DO UPDATE SET "Chance"=excluded."Chance" WHERE config."ItemDropItemGroup"."Chance"<>excluded."Chance" RETURNING 1) INSERT INTO hunt_changed SELECT * FROM updated;
+CREATE TEMP TABLE hunt_contents ON COMMIT DROP AS
+SELECT h.gear AS bag,i."Id" AS item FROM hunt_boxes h JOIN config."ItemDefinition" i ON i."GameConfigurationId"=h.cfg
+WHERE i."IsActive" AND i."DropsFromMonsters" AND i."Group" BETWEEN 0 AND 11 AND i."DropLevel" BETWEEN 1 AND
+ (SELECT max(ref."DropLevel") FROM config."ItemDefinition" ref WHERE ref."GameConfigurationId"=h.cfg AND ref."Group" BETWEEN 8 AND 11 AND ref."Number"=15)
+ AND i."MaximumItemLevel">=9 AND i."MaximumSockets"=0 AND NOT i."IsQuestItem" AND NOT i."IsAmmunition"
+ AND EXISTS (SELECT FROM config."ItemDefinitionCharacterClass" c WHERE c."ItemDefinitionId"=i."Id")
+UNION ALL SELECT h.imp,i."Id" FROM hunt_boxes h JOIN config."ItemDefinition" i ON i."GameConfigurationId"=h.cfg WHERE (i."Group",i."Number")=(13,1)
+UNION ALL SELECT h.jewels,i."Id" FROM hunt_boxes h JOIN config."ItemDefinition" i ON i."GameConfigurationId"=h.cfg WHERE (i."Group",i."Number") IN ((12,15),(14,13),(14,14),(14,16));
+WITH removed AS (DELETE FROM config."ItemDropItemGroupItemDefinition" l WHERE l."ItemDropItemGroupId" IN (SELECT gear FROM hunt_boxes UNION SELECT jewels FROM hunt_boxes UNION SELECT imp FROM hunt_boxes)
+AND NOT EXISTS (SELECT FROM hunt_contents c WHERE (c.bag,c.item)=(l."ItemDropItemGroupId",l."ItemDefinitionId")) RETURNING 1) INSERT INTO hunt_changed SELECT * FROM removed;
+WITH added AS (INSERT INTO config."ItemDropItemGroupItemDefinition" ("ItemDropItemGroupId","ItemDefinitionId") SELECT bag,item FROM hunt_contents ON CONFLICT DO NOTHING RETURNING 1)
+INSERT INTO hunt_changed SELECT * FROM added;
+SELECT CASE WHEN EXISTS(SELECT FROM hunt_changed) THEN 1 ELSE 0 END;
+COMMIT;

@@ -39,6 +39,9 @@ public partial class NavMenu : IDisposable
     private DataUpdateService UpdateService { get; set; } = null!;
 
     [Inject]
+    private NavigationManager NavigationManager { get; set; } = null!;
+
+    [Inject]
     private NavigationHistory NavigationHistory { get; set; } = null!;
 
     [Inject]
@@ -66,6 +69,7 @@ public partial class NavMenu : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        this.NavigationManager.LocationChanged -= this.OnLocationChanged;
         this.SetupService.DatabaseInitialized -= this.OnDatabaseInitializedAsync;
         this.UpdateService.UpdatesInstalled -= this.OnUpdatesInstalledAsync;
     }
@@ -75,6 +79,7 @@ public partial class NavMenu : IDisposable
     {
         this.IsNetworkAnalyzerAvailable = this.ServiceProvider.GetService(typeof(IPacketCaptureService)) is not null;
         await base.OnInitializedAsync().ConfigureAwait(false);
+        this.NavigationManager.LocationChanged += this.OnLocationChanged;
         this.SetupService.DatabaseInitialized += this.OnDatabaseInitializedAsync;
         this.UpdateService.UpdatesInstalled += this.OnUpdatesInstalledAsync;
         _ = Task.Run(async () =>
@@ -153,6 +158,12 @@ public partial class NavMenu : IDisposable
         {
             await this.InvokeAsync(this.StateHasChanged).ConfigureAwait(true);
         }
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        this._collapseNavMenu = true;
+        _ = this.InvokeAsync(this.StateHasChanged);
     }
 
     private void ToggleNavMenu()

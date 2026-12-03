@@ -6,6 +6,8 @@ namespace MUnique.OpenMU.GameLogic;
 
 using MUnique.OpenMU.DataModel.Configuration.Items;
 using MUnique.OpenMU.GameLogic.Attributes;
+using MUnique.OpenMU.GameLogic.PlugIns;
+using MUnique.OpenMU.PlugIns;
 using Nito.AsyncEx;
 
 /// <summary>
@@ -75,6 +77,14 @@ public class DefaultDropGenerator : IDropGenerator
         if (map is null || character is null)
         {
             return ([], null);
+        }
+
+        var rewardStrategy = player.GameContext.PlugInManager.GetStrategy<short, IMonsterRewardStrategy>(monster.Number);
+        if (rewardStrategy is not null
+            && (rewardStrategy.MapNumber is not { } requiredMap || requiredMap == map.Number)
+            && rewardStrategy.CreateReward(player.GameContext.Configuration) is { } reward)
+        {
+            return ([reward], null);
         }
 
         using var l = await this._lock.LockAsync().ConfigureAwait(false);

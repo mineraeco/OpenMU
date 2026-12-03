@@ -53,6 +53,60 @@ namespace MUnique.OpenMU.Web.Shared.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Configuration records.
+        /// </summary>
+        public static string ConfigurationCollections {
+            get {
+                return ResourceManager.GetString("ConfigurationCollections", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Drops and Zen.
+        /// </summary>
+        public static string EconomySettings {
+            get {
+                return ResourceManager.GetString("EconomySettings", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Experience formulas.
+        /// </summary>
+        public static string ExperienceFormulas {
+            get {
+                return ResourceManager.GetString("ExperienceFormulas", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Filter fields.
+        /// </summary>
+        public static string FilterFields {
+            get {
+                return ResourceManager.GetString("FilterFields", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Experience and levels.
+        /// </summary>
+        public static string ProgressionSettings {
+            get {
+                return ResourceManager.GetString("ProgressionSettings", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to World settings.
+        /// </summary>
+        public static string WorldSettings {
+            get {
+                return ResourceManager.GetString("WorldSettings", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to E-Mail.
         /// </summary>
         public static string AccountCreationParameters_EMail_Name {

@@ -35,6 +35,11 @@ Use **Deactivate** to remove a command from your server, and **Activate** to
 bring it back. This is the place to switch off a command which does not fit your
 server's rules.
 
+For economy tests, activate `/zen` here. Any player can then type `/zen` to set
+their own inventory balance to **Maximum inventory money** from the game
+configuration. The command takes no parameters and is disabled by default.
+Deactivate it when testing is over.
+
 ## Who is a game master?
 
 A command with the minimum character status `GameMaster` only works for accounts

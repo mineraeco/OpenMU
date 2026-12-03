@@ -1,0 +1,109 @@
+-- Apply to both the initial Season 6 database and a running MekkaMU installation.
+BEGIN;
+CREATE TEMP TABLE mekka_config ON COMMIT DROP AS
+SELECT "GameConfigurationId" AS id FROM config."AttributeDefinition"
+WHERE "Id"='195474d6-59a2-4033-9c30-8628ecc0097e';
+
+CREATE TEMP TABLE previous_rules ON COMMIT DROP AS
+SELECT p."Id",p."IsActive",p."CustomConfiguration"::jsonb AS rules FROM config."PlugInConfiguration" p JOIN mekka_config c ON c.id=p."GameConfigurationId"
+WHERE "TypeId" IN ('6a9d585d-79d7-4674-b6ea-7e87392fa501','0f1e2d3c-4b5a-6978-8c7d-6e5f4a3b2c1d');
+CREATE TEMP TABLE changed_data (n int) ON COMMIT DROP;
+INSERT INTO config."AttributeDefinition" ("Id","GameConfigurationId","Designation","Description")
+SELECT counter.id::uuid,c.id,counter.name,counter.description FROM mekka_config c CROSS JOIN (VALUES
+ ('07898cb0-c1f3-45df-a6d3-ead028385818','Reset Reward Day','Calendar day number of the last reset reward.'),
+ ('2a87cfa8-226a-4761-acdd-94e31ad69724','Reset Reward Coins','Coins earned from resets on the reward day.')
+) counter(id,name,description) ON CONFLICT ("Id") DO NOTHING;
+
+UPDATE config."PlugInConfiguration" SET "IsActive"=true,
+ "CustomConfiguration"=(COALESCE(NULLIF("CustomConfiguration", '')::jsonb, '{}'::jsonb) || '{"RemoveExpiredItems":true}'::jsonb)::text
+ WHERE "GameConfigurationId" IN (SELECT id FROM mekka_config) AND "TypeId"='3f264fd8-4431-49d5-8a5e-e600467cf728';
+
+UPDATE config."PlugInConfiguration" SET "IsActive"=true,
+ "CustomConfiguration"=(coalesce("CustomConfiguration"::jsonb,'{}') || '{
+ "RequiredLevel":400,"RequiredMoney":1000000,"MultiplyRequiredMoneyByResetCount":true,
+ "PointsTiers":[{"MinimumResetCount":1,"PointsGranted":500},{"MinimumResetCount":101,"PointsGranted":300},{"MinimumResetCount":201,"PointsGranted":100},{"MinimumResetCount":501,"PointsGranted":0}],
+ "CoinsPerReset":5,"DailyCoinLimit":25,"RewardTimeZone":"America/Sao_Paulo",
+ "VipTiers":[{"Tier":0,"CoinsPerReset":5,"DailyCoinLimit":25,"RequiredLevel":400,"ExperienceMultiplier":1},
+ {"Tier":1,"CoinsPerReset":10,"DailyCoinLimit":50,"RequiredLevel":380,"ExperienceMultiplier":1.2,"ResetMaster":true},
+ {"Tier":2,"CoinsPerReset":15,"DailyCoinLimit":150,"RequiredLevel":370,"ExperienceMultiplier":1.5,"ResetMaster":true},
+ {"Tier":3,"CoinsPerReset":20,"DailyCoinLimit":300,"RequiredLevel":350,"ExperienceMultiplier":2,"ResetStats":true,"ResetMaster":true}]
+ }'::jsonb)::text
+WHERE "GameConfigurationId" IN (SELECT id FROM mekka_config) AND "TypeId"='6a9d585d-79d7-4674-b6ea-7e87392fa501';
+UPDATE config."PlugInConfiguration" SET "IsActive"=true,
+ "CustomConfiguration"=(coalesce("CustomConfiguration"::jsonb,'{}') || '{"ChatCommandEnabled":true,"MoveHome":false,"LogOut":false}')::text
+WHERE "GameConfigurationId" IN (SELECT id FROM mekka_config) AND "TypeId"='0f1e2d3c-4b5a-6978-8c7d-6e5f4a3b2c1d';
+
+-- The box generator rolls the Excellent group first and uses the guaranteed Zen fallback.
+WITH changed AS (UPDATE config."ItemDropItemGroup" g SET "Chance"=0.5
+FROM config."ItemDefinition" box
+WHERE g."ItemDefinitionId"=box."Id" AND box."Group"=14 AND box."Number"=11
+AND box."GameConfigurationId" IN (SELECT id FROM mekka_config)
+AND g."SourceItemLevel" BETWEEN 8 AND 12 AND g."ItemType"=2 AND g."Chance"<>0.5 RETURNING 1) INSERT INTO changed_data SELECT * FROM changed;
+
+CREATE SCHEMA IF NOT EXISTS mu_plugins;
+CREATE OR REPLACE FUNCTION mu_plugins.welcome_bronze() RETURNS trigger LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+ INSERT INTO data."AccountAttributeGrant" ("Id","AccountId","AttributeId","Value","ValidUntil")
+ VALUES (md5('mekkamu/trial/'||NEW."Id")::uuid,NEW."Id",'195474d6-59a2-4033-9c30-8628ecc0097e',1,now()+interval '7 days');
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION mu_plugins.welcome_bronze() FROM PUBLIC;
+CREATE OR REPLACE TRIGGER welcome_bronze AFTER INSERT ON data."Account"
+ FOR EACH ROW EXECUTE FUNCTION mu_plugins.welcome_bronze();
+SELECT (EXISTS(SELECT FROM changed_data) OR EXISTS(SELECT FROM previous_rules r JOIN config."PlugInConfiguration" p USING ("Id")
+ WHERE r."IsActive" IS DISTINCT FROM p."IsActive" OR r.rules IS DISTINCT FROM p."CustomConfiguration"::jsonb))::int;
+
+CREATE TABLE IF NOT EXISTS mu_plugins.vip_payment (
+ session_id text PRIMARY KEY,
+ account_id uuid NOT NULL REFERENCES data."Account" ("Id") ON DELETE CASCADE,
+ tier smallint NOT NULL CHECK (tier BETWEEN 1 AND 3),
+ grant_id uuid NOT NULL,
+ starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS vip_payment_account_end ON mu_plugins.vip_payment(account_id, ends_at DESC);
+
+-- Grants add together. When two paid passes are queued, the earlier grant
+-- stores the difference so its expiration automatically activates the next tier.
+CREATE OR REPLACE FUNCTION mu_plugins.redeem_vip(payment text, owner_id uuid, purchased_tier int)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE
+ vip_attribute constant uuid := '195474d6-59a2-4033-9c30-8628ecc0097e';
+ begins timestamptz := now();
+ ends timestamptz;
+ previous_grant uuid;
+ previous_end timestamptz;
+ next_grant uuid := gen_random_uuid();
+BEGIN
+ IF purchased_tier IS NULL OR purchased_tier NOT BETWEEN 1 AND 3 OR payment IS NULL OR payment='' THEN RAISE EXCEPTION 'Invalid VIP payment'; END IF;
+ PERFORM 1 FROM data."Account" WHERE "Id"=owner_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Unknown VIP account'; END IF;
+ IF EXISTS (SELECT FROM mu_plugins.vip_payment WHERE session_id=payment) THEN RETURN; END IF;
+ SELECT grant_id, ends_at INTO previous_grant, previous_end FROM mu_plugins.vip_payment
+ WHERE account_id=owner_id AND ends_at>now() ORDER BY ends_at DESC LIMIT 1;
+ IF previous_grant IS NULL THEN
+   SELECT "Id","ValidUntil" INTO previous_grant,previous_end FROM data."AccountAttributeGrant"
+   WHERE "Id"=md5('mekkamu/trial/'||owner_id)::uuid AND "AccountId"=owner_id AND "AttributeId"=vip_attribute AND "ValidUntil">now();
+   IF previous_grant IS NOT NULL AND purchased_tier>1 THEN
+     UPDATE data."AccountAttributeGrant" SET "ValidUntil"=now() WHERE "Id"=previous_grant;
+     previous_grant := NULL;
+   END IF;
+ END IF;
+ IF previous_grant IS NOT NULL THEN
+   begins := previous_end;
+   UPDATE data."AccountAttributeGrant" SET "Value"="Value"-purchased_tier WHERE "Id"=previous_grant;
+ END IF;
+ ends := begins+interval '720 hours';
+ INSERT INTO mu_plugins.vip_payment VALUES (payment,owner_id,purchased_tier,next_grant,begins,ends);
+ INSERT INTO data."AccountAttributeGrant" ("Id","AccountId","AttributeId","Value","ValidUntil")
+ VALUES (next_grant,owner_id,vip_attribute,purchased_tier,ends);
+END;
+$$;
+REVOKE ALL ON FUNCTION mu_plugins.redeem_vip(text,uuid,int) FROM PUBLIC;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='vip_fulfillment') THEN CREATE ROLE vip_fulfillment NOLOGIN; END IF;
+END $$;
+GRANT USAGE ON SCHEMA mu_plugins TO vip_fulfillment;
+GRANT EXECUTE ON FUNCTION mu_plugins.redeem_vip(text,uuid,int) TO vip_fulfillment;
+COMMIT;

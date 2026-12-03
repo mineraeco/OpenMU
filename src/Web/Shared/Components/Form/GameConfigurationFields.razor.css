@@ -1,0 +1,14 @@
+.settings-section { margin: 0; padding: 0.85rem 0; border: 0; border-bottom: 1px solid var(--omu-border); }
+.settings-section:first-child { padding-top: 0; }
+.settings-section:last-of-type { border-bottom: 0; }
+.settings-section legend { float: none; margin-bottom: 0.45rem; font-size: 1.1rem; font-weight: 650; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.85rem 1.25rem; }
+.settings-stack { display: grid; gap: 0.75rem; }
+.settings-field { min-width: 0; }
+.settings-field ::deep > .mb-3 { margin: 0 !important; }
+.settings-field ::deep label { font-size: 0.875rem; font-weight: 530; margin-bottom: 0.25rem; }
+.settings-field ::deep input[type=number] { font-variant-numeric: tabular-nums; }
+.settings-field ::deep .form-check { margin-top: 0.4rem; }
+.settings-field ::deep .mb-3:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; }
+.settings-field ::deep .mb-3:has(> input[type=checkbox]) label { margin: 0; }
+.settings-field ::deep .form-check-input { order: -1; flex: none; margin: 0; width: 1.125rem; height: 1.125rem; }

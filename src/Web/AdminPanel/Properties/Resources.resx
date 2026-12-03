@@ -2836,4 +2836,14 @@
   <data name="Configure" xml:space="preserve">
     <value>Configure</value>
   </data>
+  <data name="SearchConfiguration" xml:space="preserve"><value>Search configuration</value></data>
+  <data name="CashShopSelectPackage" xml:space="preserve">
+    <value>Select package {0}</value>
+  </data>
+  <data name="CashShopDeleteSelectedPackages" xml:space="preserve">
+    <value>Delete selected packages</value>
+  </data>
+  <data name="CashShopDeleteSelectedPackagesQuestion" xml:space="preserve">
+    <value>Remove {0} selected package(s) from the catalog? The deletion is applied when you save.</value>
+  </data>
 </root>

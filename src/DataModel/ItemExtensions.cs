@@ -120,7 +120,9 @@ public static class ItemExtensions
     /// <returns>
     ///   <c>true</c> if the specified item is stackable; otherwise, <c>false</c>.
     /// </returns>
-    public static bool IsStackable(this Item item) => !item.IsWearable() && item.Definition?.Durability > 1;
+    public static bool IsStackable(this Item item) =>
+        !item.IsWearable() && item.Definition is { Durability: > 1 } definition
+        && (definition is not { Group: 14, Number: 21 } || item.Level == 3); // Only the Sign of Lord variant of Rena stacks.
 
     /// <summary>
     /// Determines whether this item can be completely stacked on the specified other item.
@@ -221,7 +223,7 @@ public static class ItemExtensions
     /// <param name="item">The item.</param>
     /// <param name="utcNow">The current timestamp (UTC).</param>
     /// <returns><c>true</c>, if the item has an effect; otherwise, <c>false</c>.</returns>
-    public static bool HasEffect(this Item item, DateTime utcNow) => item.Durability > 0 && !item.IsExpired(utcNow);
+    public static bool HasEffect(this Item item, DateTime utcNow) => item.ExpiresAt is { } expiry ? expiry > utcNow : item.Durability > 0;
 
     /// <summary>
     /// Determines whether a player can get rid of an expired time-limited item of this kind: by dropping it

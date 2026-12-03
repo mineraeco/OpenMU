@@ -4,6 +4,7 @@
 
 namespace MUnique.OpenMU.GameServer.RemoteView.MuHelper;
 
+using System.Buffers.Binary;
 using System.Text;
 using MUnique.OpenMU.GameLogic.MuHelper;
 
@@ -34,15 +35,20 @@ using MUnique.OpenMU.GameLogic.MuHelper;
 ///  27     [Skill2Delay:1][Skill2Con:1][Skill2PreCon:1][Skill2SubCon:2]
 ///         [RepairItem:1][PickAllNearItems:1][PickSelectedItems:1]
 ///  28     PetAttack (BYTE: 0=cease, 1=auto, 2=together)
-///  29     [UseSelfDefense:1][AutoAcceptFriend:1][AutoAcceptGuild:1][FallbackBasicAttack:1][Unused:4]
+///  29     [UseSelfDefense:1][AutoAcceptFriend:1][AutoAcceptGuild:1][FallbackBasicAttack:1][ManaPotion:1][ExtendedItemFilters:1][Unused:2]
 ///  30     PickSocketMinimum (BYTE: 0 = off, 1-5 = minimum socket count; values above 5 count as 5)
-///  31-64  _UnusedPadding[34]
+///  31-33  Browser equipment filter marker ('M', 'H'), then bits: 380, Luck, normal Option
+///  34-64  Unused padding
 ///  65-244 ExtraItems[12][15]  (null-terminated ASCII item name filters)
 ///  245-256 (trailing padding, ignored)
+///  257+   Optional UTF-8 filter list from the browser module, one expression per line.
 /// </code>
 /// </summary>
 public static class MuHelperSettingsSerializer
 {
+    /// <summary>The size of the Season 6 client settings.</summary>
+    public const int LegacySize = 257;
+
     private const int MinBlobLength = 69;
 
     private const int PickupFlagsOffset = 1;
@@ -65,6 +71,7 @@ public static class MuHelperSettingsSerializer
     private const int PetAttackOffset = 28;
     private const int HelperFlagsOffset = 29;
     private const int PickSocketMinimumOffset = 30;
+    private const int EquipmentFilterOffset = 31;
     private const int MaximumSocketCount = 5;
     private const int ExtraItemsOffset = 65;
     private const int ExtraItemsEndOffset = 245;
@@ -75,6 +82,10 @@ public static class MuHelperSettingsSerializer
     private const int AutoAcceptFriendFlag = 1 << 1;
     private const int AutoAcceptGuildFlag = 1 << 2;
     private const int FallbackBasicAttackFlag = 1 << 3;
+
+    private const int ManaPotionFlag = 1 << 4;
+    private const int ExtendedItemFiltersFlag = 1 << 5;
+    private const int MaximumFilterLength = 40;
 
     private const int PickJewelFlag = 1 << 3;
     private const int PickSetItemFlag = 1 << 4;
@@ -118,6 +129,35 @@ public static class MuHelperSettingsSerializer
     private const int RepairItemFlag = 1 << 5;
     private const int PickAllItemsFlag = 1 << 6;
     private const int PickSelectItemsFlag = 1 << 7;
+
+    private static readonly UTF8Encoding FilterEncoding = new(false, true);
+
+    /// <summary>Empties attack and buff slots whose skills the character can no longer use.</summary>
+    /// <param name="blob">The settings to update in place, including any extra item filters.</param>
+    /// <param name="available">Checks the character's current skills.</param>
+    /// <returns>Whether any slot changed.</returns>
+    public static bool ClearUnavailableSkills(Span<byte> blob, Func<ushort, bool> available)
+    {
+        if (blob.Length < MinBlobLength)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<int> offsets = [BasicSkillOffset, ActivationSkill1Offset, ActivationSkill2Offset, BuffSkill0Offset, BuffSkill1Offset, BuffSkill2Offset];
+        var changed = false;
+        foreach (var offset in offsets)
+        {
+            var slot = blob.Slice(offset, sizeof(ushort));
+            var skill = BinaryPrimitives.ReadUInt16LittleEndian(slot);
+            if (skill != 0 && !available(skill))
+            {
+                slot.Clear();
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
 
     /// <summary>
     /// Deserializes a <see cref="MuHelperSettings"/> from the raw blob.
@@ -198,6 +238,10 @@ public static class MuHelperSettingsSerializer
 
         int pickSocketMinimum = Math.Min((int)blob[PickSocketMinimumOffset], MaximumSocketCount);
 
+        var equipmentFlags = blob[EquipmentFilterOffset] == 'M' && blob[EquipmentFilterOffset + 1] == 'H'
+            ? blob[EquipmentFilterOffset + 2]
+            : 0;
+
         var extraNames = new List<string>();
         if (blob.Length >= ExtraItemsEndOffset)
         {
@@ -212,8 +256,32 @@ public static class MuHelperSettingsSerializer
 
                 if (len > 0)
                 {
-                    extraNames.Add(Encoding.ASCII.GetString(blob, start, len));
+                    extraNames.Add(Encoding.Latin1.GetString(blob, start, len));
                 }
+            }
+        }
+
+        IReadOnlyList<MuHelperItemFilter>? filters = null;
+        if ((helperFlags & ExtendedItemFiltersFlag) != 0 && blob.Length >= LegacySize)
+        {
+            if (blob.Length > LegacySize + (ExtraItemSlotCount * ((MaximumFilterLength * 4) + 1)))
+            {
+                return null;
+            }
+
+            try
+            {
+                var entries = FilterEncoding.GetString(blob.AsSpan(LegacySize)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                if (entries.Length > ExtraItemSlotCount || entries.Any(e => e.Length > MaximumFilterLength || string.IsNullOrWhiteSpace(e) || e.Any(char.IsControl)))
+                {
+                    return null;
+                }
+
+                filters = entries.Select(e => new MuHelperItemFilter(e)).ToArray();
+            }
+            catch (DecoderFallbackException)
+            {
+                return null;
             }
         }
 
@@ -245,6 +313,7 @@ public static class MuHelperSettingsSerializer
             BuffCastIntervalSeconds = castingBuffMin,
             AutoHeal = autoHeal,
             HealThresholdPercent = hpHeal,
+            ManaThresholdPercent = blob.Length > 34 && blob[34] is >= 1 and <= 11 ? (blob[34] - 1) * 10 : 30,
             UseDrainLife = drainLife,
             UseHealPotion = autoPotion,
             PotionThresholdPercent = hpPotion,
@@ -262,6 +331,11 @@ public static class MuHelperSettingsSerializer
             PickExcellent = excellent,
             PickExtraItems = extraItem,
             ExtraItemNames = extraNames,
+            ExtraItemFilters = filters,
+            UseManaPotion = (helperFlags & ManaPotionFlag) != 0,
+            PickLevel380 = (equipmentFlags & 1) != 0,
+            RequireLuck = (equipmentFlags & 2) != 0,
+            RequireOption = (equipmentFlags & 4) != 0,
             PickSocketMinimum = pickSocketMinimum,
             RepairItem = repairItem,
             UseSelfDefense = useSelfDefense,

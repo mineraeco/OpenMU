@@ -23,4 +23,9 @@ public interface IScheduledPlugIn
     /// <param name="gameContext">The game context.</param>
     /// <returns><c>true</c>, if the plugin runs on this game server according to its schedule.</returns>
     bool IsScheduledOn(IGameContext gameContext) => true;
+
+    /// <summary>Reads the live task state on this channel.</summary>
+    /// <param name="gameContext">The owning game context.</param>
+    /// <returns>The current phase and the next scheduled execution of the task.</returns>
+    (PeriodicTaskState State, DateTime? NextRunUtc) GetRunState(IGameContext gameContext) => (PeriodicTaskState.NotStarted, null);
 }

@@ -75,6 +75,9 @@ public class RemotePlayer : Player, IClientVersionProvider, IHasIpAddress
         }
     }
 
+    /// <summary>Gets a value indicating whether the client is currently connected.</summary>
+    public bool HasActiveConnection => this.Connection?.Connected == true;
+
     /// <summary>
     /// Gets the connection.
     /// </summary>

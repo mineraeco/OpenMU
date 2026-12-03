@@ -13,6 +13,7 @@ using MUnique.OpenMU.AttributeSystem;
 using MUnique.OpenMU.DataModel.Configuration;
 using MUnique.OpenMU.GameLogic;
 using MUnique.OpenMU.GameLogic.Attributes;
+using MUnique.OpenMU.GameLogic.PlugIns.ChatCommands;
 using MUnique.OpenMU.GameLogic.Views;
 using MUnique.OpenMU.GameLogic.Views.World;
 using MUnique.OpenMU.GameServer;
@@ -151,6 +152,37 @@ public class MapDiscriminatorRemoteViewTests
         var packets = ReadPackets(output).Where(p => p[2] == MapChangedCode).ToList();
         Assert.That(packets.Select(p => p.Length), Is.EqualTo(new[] { MapChangedRef.Length, MapChangedRef.Length, MapChangedRef.Length }));
         Assert.That(packets.Select(p => ((MapChanged)p.AsMemory()).MapNumber), Is.All.EqualTo(DevilSquareMapNumber));
+    }
+
+    /// <summary>Adding points by chat updates the client in place while the MU Helper is hunting.</summary>
+    [Test]
+    public async Task AddingPointsDoesNotMoveThePlayerOrStopTheHuntAsync()
+    {
+        var (player, output, _) = await CreatePlayerInWorldAsync(Season6Client, 0, enterOnStage: false).ConfigureAwait(false);
+        player.GameContext.PlugInManager.RegisterPlugIn<IViewPlugIn, StatIncreaseResultPlugIn>();
+        player.GameContext.PlugInManager.RegisterPlugIn<IViewPlugIn, UpdateCharacterStatsPlugIn>();
+        player.SelectedCharacter!.LevelUpPoints = 10;
+        player.Attributes![Stats.Level] = 100;
+        player.Money = 100000;
+        var strength = player.Attributes[Stats.BaseStrength];
+        Assert.That(await player.MuHelper.TryStartAsync().ConfigureAwait(false), Is.True);
+        try
+        {
+            var before = ReadPackets(output).Count;
+            await new AddStatChatCommandPlugIn().HandleCommandAsync(player, "/add str 10").ConfigureAwait(false);
+            var updates = ReadPackets(output).Skip(before).ToList();
+            Assert.That(player.Attributes[Stats.BaseStrength], Is.EqualTo(strength + 10));
+            Assert.That(player.Attributes[Stats.IsMuHelperActive], Is.GreaterThan(0));
+            Assert.That(updates.Any(p => p[2] == MapChangedCode), Is.False);
+            var stats = updates.Single(p => p[2] == CharacterInformationCode && p[3] == CharacterInformationSubCode);
+            CharacterInformation information = stats.AsMemory();
+            Assert.That(information.LevelUpPoints, Is.Zero);
+            Assert.That(information.Strength, Is.EqualTo(strength + 10));
+        }
+        finally
+        {
+            await player.MuHelper.StopAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>

@@ -42,6 +42,7 @@ public class ResetInfoChatCommandPlugIn : IChatCommandPlugIn
             return;
         }
 
+        var requiredLevel = VipResetTier.For(player)?.RequiredLevel ?? configuration.RequiredLevel;
         var progression = ResetProgressionCalculator.Calculate(
             (int)player.Attributes[Stats.Resets],
             (int)player.Attributes[Stats.PointsPerReset],
@@ -51,7 +52,7 @@ public class ResetInfoChatCommandPlugIn : IChatCommandPlugIn
             await player.ShowLocalizedBlueMessageAsync(
                     nameof(PlayerMessage.NextResetInfoCompactWithItem),
                     progression.NextResetCount,
-                    configuration.RequiredLevel,
+                    requiredLevel,
                     progression.RequiredZen,
                     itemName,
                     progression.RequiredItemAmount,
@@ -64,7 +65,7 @@ public class ResetInfoChatCommandPlugIn : IChatCommandPlugIn
         await player.ShowLocalizedBlueMessageAsync(
                 nameof(PlayerMessage.NextResetInfoCompactNoItem),
                 progression.NextResetCount,
-                configuration.RequiredLevel,
+                requiredLevel,
                 progression.RequiredZen,
                 progression.PointsForReset,
                 progression.TotalPointsAfterReset)

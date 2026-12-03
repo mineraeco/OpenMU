@@ -216,11 +216,15 @@ public class GuildServer : IGuildServer
     }
 
     /// <inheritdoc />
-    public async ValueTask<bool> TransferLeadershipAsync(uint guildId, string characterName)
+    public ValueTask<bool> TransferLeadershipAsync(uint guildId, string characterName)
+        => this.TransferLeadershipAsync(guildId, characterName, null);
+
+    /// <inheritdoc />
+    public async ValueTask<bool> TransferLeadershipAsync(uint guildId, string characterName, Guid? expectedMaster)
     {
         try
         {
-            return await this._daprClient.InvokeMethodAsync<GuildLeadershipTransferArguments, bool>(this._targetAppId, GetMethodName(nameof(this.TransferLeadershipAsync)), new GuildLeadershipTransferArguments(guildId, characterName)).ConfigureAwait(false);
+            return await this._daprClient.InvokeMethodAsync<GuildLeadershipTransferArguments, bool>(this._targetAppId, GetMethodName(nameof(this.TransferLeadershipAsync)), new GuildLeadershipTransferArguments(guildId, characterName, expectedMaster)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

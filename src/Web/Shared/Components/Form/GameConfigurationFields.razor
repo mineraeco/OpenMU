@@ -1,0 +1,86 @@
+@using System.Reflection
+@using MUnique.OpenMU.DataModel.Configuration
+@inherits AutoFields
+
+@{
+    var groups = this.Properties.GroupBy(GetSection).OrderBy(group => group.Key).ToList();
+}
+@if (groups.Count == 0)
+{
+    <p class="text-body-secondary my-3" role="status">@Resources.NoResultsFound</p>
+}
+@foreach (var group in groups)
+{
+    <fieldset class="settings-section" @key="group.Key">
+        <legend>
+            @if (group.Key == Section.Records && string.IsNullOrWhiteSpace(this.SearchTerm))
+            {
+                <button type="button" class="btn btn-link p-0" aria-expanded="@(this._recordsExpanded ? "true" : "false")"
+                        @onclick="() => this._recordsExpanded = !this._recordsExpanded">
+                    <span class="oi @(this._recordsExpanded ? "oi-chevron-bottom" : "oi-chevron-right")" aria-hidden="true"></span>
+                    @GetCaption(group.Key)
+                </button>
+            }
+            else
+            {
+                @GetCaption(group.Key)
+            }
+        </legend>
+        @if (group.Key != Section.Records || this._recordsExpanded || !string.IsNullOrWhiteSpace(this.SearchTerm))
+        {
+            <div class="@(group.Key is Section.Records or Section.Formulas ? "settings-stack" : "settings-grid")">
+                @foreach (var property in group.OrderBy(GetPriority))
+                {
+                    <div class="settings-field" @key="property">
+                        @((RenderFragment)(builder => this.BuildField(builder, property, 0)))
+                    </div>
+                }
+            </div>
+        }
+    </fieldset>
+}
+
+@code {
+    private bool _recordsExpanded;
+
+    private enum Section
+    {
+        Progression,
+        Drops,
+        World,
+        Formulas,
+        Records,
+    }
+
+    private static int GetPriority(PropertyInfo property) => property.Name switch
+    {
+        nameof(GameConfiguration.ExperienceRate) => 0,
+        nameof(GameConfiguration.MasterExperienceRate) => 1,
+        _ => 2,
+    };
+
+    private static Section GetSection(PropertyInfo property) => property.Name switch
+    {
+        nameof(GameConfiguration.ExperienceRate) or nameof(GameConfiguration.MasterExperienceRate)
+            or nameof(GameConfiguration.MaximumLevel) or nameof(GameConfiguration.MaximumMasterLevel)
+            or nameof(GameConfiguration.MinimumMonsterLevelForMasterExperience) or nameof(GameConfiguration.PreventExperienceOverflow)
+            or nameof(GameConfiguration.MaximumPartySize) => Section.Progression,
+        nameof(GameConfiguration.ExperienceFormula) or nameof(GameConfiguration.MasterExperienceFormula) => Section.Formulas,
+        nameof(GameConfiguration.ShouldDropMoney) or nameof(GameConfiguration.MaximumInventoryMoney)
+            or nameof(GameConfiguration.MaximumVaultMoney) or nameof(GameConfiguration.ClampMoneyOnPickup)
+            or nameof(GameConfiguration.ItemDropDuration) or nameof(GameConfiguration.MaximumItemOptionLevelDrop)
+            or nameof(GameConfiguration.ExcellentItemDropLevelDelta) or nameof(GameConfiguration.ExcellentDropLevelBonus)
+            or nameof(GameConfiguration.AncientDropLevelBonus) => Section.Drops,
+        _ when property.PropertyType.IsValueType || property.PropertyType == typeof(string) => Section.World,
+        _ => Section.Records,
+    };
+
+    private static string GetCaption(Section section) => section switch
+    {
+        Section.Progression => Resources.ProgressionSettings,
+        Section.Drops => Resources.EconomySettings,
+        Section.World => Resources.WorldSettings,
+        Section.Formulas => Resources.ExperienceFormulas,
+        _ => Resources.ConfigurationCollections,
+    };
+}

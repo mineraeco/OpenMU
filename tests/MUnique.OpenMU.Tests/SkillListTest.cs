@@ -160,6 +160,30 @@ public class SkillListTest
     }
 
     /// <summary>
+    /// Resetting twice refunds only the invested levels, clears the passive and preserves ordinary skills.
+    /// </summary>
+    [Test]
+    public async ValueTask ResetMasterTreeAsync()
+    {
+        var player = await PlayerTestHelper.CreatePlayerAsync().ConfigureAwait(false);
+        var character = player.SelectedCharacter!;
+        character.MasterLevelUpPoints = 9;
+        var ordinary = this.CreateSkillEntry(LearnedSkillId);
+        character.LearnedSkills.Add(ordinary);
+        var passive = CreatePassiveSkillEntry("level * 2", AggregateType.AddRaw, Stats.MasteryMoveTargetChance, Stats.MasterSkillValue, 1);
+        await player.SkillList!.AddLearnedSkillAsync(passive.Skill!).ConfigureAwait(false);
+        player.SkillList.GetSkill(PassiveSkillId)!.Level = 5;
+        Assert.That(player.Attributes![Stats.MasteryMoveTargetChance], Is.EqualTo(10));
+
+        await player.ResetMasterSkillsAsync().ConfigureAwait(false);
+        await player.ResetMasterSkillsAsync().ConfigureAwait(false);
+        Assert.That(character.MasterLevelUpPoints, Is.EqualTo(14));
+        Assert.That(player.Attributes[Stats.MasteryMoveTargetChance], Is.Zero);
+        Assert.That(player.SkillList.ContainsSkill(PassiveSkillId), Is.False);
+        Assert.That(player.SkillList.ContainsSkill(LearnedSkillId), Is.True);
+    }
+
+    /// <summary>
     /// Tests that a multiplicative passive power-up applies the value of the master skill as factor.
     /// </summary>
     [Test]

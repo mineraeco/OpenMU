@@ -36,7 +36,7 @@ public abstract class BaseItemRegistrationStrategy : IItemRegistrationStrategy
     /// <inheritdoc />
     public virtual async ValueTask RegisterAsync(Player player, PlugIns.ItemRegistration.NpcItemRegistrationRule rule)
     {
-        var item = player.Inventory?.Items.FirstOrDefault(i => i.Definition?.Group == rule.AcceptedItemGroup && i.Definition?.Number == rule.AcceptedItemNumber);
+        var item = player.Inventory?.Items.FirstOrDefault(rule.Accepts);
         if (item is null)
         {
             await player.ShowBlueMessageAsync("You don't have the required item in your inventory.").ConfigureAwait(false);

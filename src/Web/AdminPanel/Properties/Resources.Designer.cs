@@ -58,6 +58,15 @@ namespace MUnique.OpenMU.Web.AdminPanel.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Search configuration.
+        /// </summary>
+        public static string SearchConfiguration {
+            get {
+                return ResourceManager.GetString("SearchConfiguration", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to About.
         /// </summary>
         public static string About {
@@ -8609,5 +8618,32 @@ namespace MUnique.OpenMU.Web.AdminPanel.Properties {
                 return ResourceManager.GetString("YesCreateTestAccounts", resourceCulture);
             }
         }
+        /// <summary>
+        ///   Looks up a localized string similar to Select package {0}.
+        /// </summary>
+        public static string CashShopSelectPackage {
+            get {
+                return ResourceManager.GetString("CashShopSelectPackage", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Delete selected packages.
+        /// </summary>
+        public static string CashShopDeleteSelectedPackages {
+            get {
+                return ResourceManager.GetString("CashShopDeleteSelectedPackages", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove {0} selected package(s) from the catalog? The deletion is applied when you save.
+        /// </summary>
+        public static string CashShopDeleteSelectedPackagesQuestion {
+            get {
+                return ResourceManager.GetString("CashShopDeleteSelectedPackagesQuestion", resourceCulture);
+            }
+        }
+
     }
 }

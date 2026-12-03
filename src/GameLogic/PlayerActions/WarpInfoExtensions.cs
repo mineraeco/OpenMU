@@ -16,15 +16,22 @@ using MUnique.OpenMU.GameLogic.Attributes;
 public static class WarpInfoExtensions
 {
     /// <summary>
-    /// Gets the level which the player needs for the warp: its level requirement, reduced for some
-    /// classes (see <see cref="CharacterExtensions.GetEffectiveMoveLevelRequirement"/>).
+    /// Gets the level which the player needs for the warp: all classes use the largest move discount in the world's class configuration.
     /// </summary>
     /// <param name="warpInfo">The warp.</param>
     /// <param name="player">The player.</param>
     /// <returns>The level which the player needs.</returns>
     public static int GetLevelRequirementFor(this WarpInfo warpInfo, Player player)
     {
-        return player.SelectedCharacter?.GetEffectiveMoveLevelRequirement(warpInfo.LevelRequirement) ?? warpInfo.LevelRequirement;
+        var level = warpInfo.LevelRequirement;
+        if (level == 400)
+        {
+            return level;
+        }
+
+        var discount = player.GameContext.Configuration.CharacterClasses
+            .Select(characterClass => characterClass.LevelWarpRequirementReductionPercent).DefaultIfEmpty().Max();
+        return level * (100 - discount) / 100;
     }
 
     /// <summary>

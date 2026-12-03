@@ -65,8 +65,15 @@ public class StatIncreaseResultPlugIn : IStatIncreaseResultPlugIn
             return;
         }
 
-        // Workaround with multiple points for older clients
         var player = this._player;
+        if (player.ClientVersion.Season >= 6)
+        {
+            // Refresh all attributes in place. A warp would interrupt an active MU Helper hunt.
+            await player.InvokeViewPlugInAsync<IUpdateCharacterStatsPlugIn>(p => p.UpdateCharacterStatsAsync()).ConfigureAwait(false);
+            return;
+        }
+
+        // Workaround with multiple points for older clients.
         var map = player.CurrentMap!;
 
         await player.InvokeViewPlugInAsync<IObjectsOutOfScopePlugIn>(p => p.ObjectsOutOfScopeAsync(player.GetAsEnumerable())).ConfigureAwait(false);

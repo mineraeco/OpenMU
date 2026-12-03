@@ -37,6 +37,12 @@ public abstract class PeriodicTaskBasePlugIn<TConfiguration, TState> : IPeriodic
     /// <inheritdoc />
     public bool IsScheduledOn(IGameContext gameContext) => this.IsEnabledOnContext(gameContext);
 
+    /// <inheritdoc />
+    public (PeriodicTaskState State, DateTime? NextRunUtc) GetRunState(IGameContext gameContext)
+        => States.TryGetValue(this.GetType(), out var contexts) && contexts.TryGetValue(gameContext, out var state)
+            ? (state.State, state.NextRunUtc)
+            : (PeriodicTaskState.NotStarted, null);
+
     /// <summary>
     /// Forces the task to start on the next start check of the game server which
     /// owns this plug-in instance: every game server runs its own instance, so a

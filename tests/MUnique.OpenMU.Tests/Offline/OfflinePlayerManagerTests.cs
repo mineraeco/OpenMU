@@ -96,6 +96,31 @@ public class OfflinePlayerManagerTests
         Assert.That(manager.IsActive(TestUserLoginName), Is.False);
     }
 
+    /// <summary>Login and another stop wait until the ongoing disconnect has saved the character.</summary>
+    [Test]
+    public async Task LoginWaitsForOfflineSaveAsync()
+    {
+        var manager = new OfflinePlayerManager();
+        var player = new SavingPlayer(this._gameContext);
+        Assert.That(manager.TryAdd(TestUserLoginName, player), Is.True);
+        var stop = manager.StopAsync(TestUserLoginName).AsTask();
+        await player.Saving.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        var login = manager.GetPlayerForLoginAsync(TestUserLoginName).AsTask();
+        var secondStop = manager.StopAsync(TestUserLoginName).AsTask();
+        try
+        {
+            Assert.That(login.IsCompleted, Is.False);
+            Assert.That(secondStop.IsCompleted, Is.False);
+        }
+        finally
+        {
+            player.Saved.SetResult();
+        }
+
+        await Task.WhenAll(stop, secondStop).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        Assert.That(await login.ConfigureAwait(false), Is.Null);
+    }
+
     /// <summary>
     /// Creates a player whose account is stored in the in-memory repository,
     /// so that <see cref="OfflinePlayer.InitializeAsync"/> can find it.
@@ -142,5 +167,18 @@ public class OfflinePlayerManagerTests
         }
 
         return player;
+    }
+
+    private sealed class SavingPlayer(IGameContext gameContext) : OfflinePlayer(gameContext)
+    {
+        internal TaskCompletionSource Saving { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal TaskCompletionSource Saved { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask StopAsync()
+        {
+            this.Saving.SetResult();
+            await this.Saved.Task.ConfigureAwait(false);
+        }
     }
 }

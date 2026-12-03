@@ -55,7 +55,7 @@ internal sealed class ConfigurationSearchIndexer
             .Where(p => typeof(IEnumerable).IsAssignableFrom(p.PropertyType) && p.PropertyType != typeof(string))
             .ToList();
         this.ScalarProperties = GetSearchableProperties(typeof(GameConfiguration))
-            .Where(p => !typeof(IEnumerable).IsAssignableFrom(p.PropertyType))
+            .Where(p => p.PropertyType == typeof(string) || !typeof(IEnumerable).IsAssignableFrom(p.PropertyType))
             .ToList();
     }
 
@@ -102,12 +102,14 @@ internal sealed class ConfigurationSearchIndexer
         // Add root entry
         mainIndexer.AddEntry(rootPath, rootPath, rootUrl, typeof(GameConfiguration).Name);
 
-        // Process scalar properties (shallow, no traversal)
+        // The index is shared across request cultures. Include the translated labels of the root settings.
+        var cultures = CultureHelper.GetAvailableCultures<Properties.Resources>().ToArray();
         foreach (var property in mainIndexer.ScalarProperties)
         {
             var caption = GetPropertyCaption(typeof(GameConfiguration), property);
             var propertyUrl = AppendSearchParameter(rootUrl, property.Name, false);
-            mainIndexer.AddEntry(caption, rootPath, propertyUrl, property.Name, property.PropertyType.Name, typeof(GameConfiguration).Name);
+            var aliases = cultures.Select(culture => typeof(GameConfiguration).GetPropertyCaption(property.Name, culture));
+            mainIndexer.AddEntry(caption, rootPath, propertyUrl, [property.Name, property.PropertyType.Name, typeof(GameConfiguration).Name, .. aliases]);
         }
 
         // Process collections in parallel

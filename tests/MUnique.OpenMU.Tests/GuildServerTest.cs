@@ -266,6 +266,7 @@ public class GuildServerTest : GuildTestBase
         var memberId = Guid.NewGuid();
         await this.GuildServer.CreateGuildMemberAsync(guildId, memberId, "Member", GuildPosition.NormalMember, serverId).ConfigureAwait(false);
 
+        Assert.That(await this.GuildServer.TransferLeadershipAsync(guildId, "Member", Guid.NewGuid()).ConfigureAwait(false), Is.False);
         var unknownMember = await this.GuildServer.TransferLeadershipAsync(guildId, "Nobody").ConfigureAwait(false);
         var alreadyMaster = await this.GuildServer.TransferLeadershipAsync(guildId, this.GuildMaster.Name).ConfigureAwait(false);
         var unknownGuild = await this.GuildServer.TransferLeadershipAsync(guildId + 1000, "Member").ConfigureAwait(false);

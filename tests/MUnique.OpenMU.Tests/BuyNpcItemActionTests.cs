@@ -249,6 +249,25 @@ public class BuyNpcItemActionTests
         Mock.Get(player.ViewPlugIns.GetPlugIn<IBuyNpcItemFailedPlugIn>()!).Verify(p => p.BuyNpcItemFailedAsync(), Times.Once);
     }
 
+    /// <summary>
+    /// The stock list skips entries without a definition. Buying must resolve the visible item in the same slot.
+    /// </summary>
+    [Test]
+    public async ValueTask BuyVisibleStockWhenAnEmptyEntrySharesItsSlotAsync()
+    {
+        var player = await PlayerTestHelper.CreatePlayerAsync().ConfigureAwait(false);
+        player.Money = 1_000_000;
+        var visible = CreateItem(CreateStackableDefinition(), 1);
+        visible.ItemSlot = StoreSlot;
+        player.OpenedNpc = CreateMerchant(new Item { ItemSlot = StoreSlot });
+        player.OpenedNpc.Definition.MerchantStore!.Items.Add(visible);
+
+        await new BuyNpcItemAction().BuyItemAsync(player, StoreSlot).ConfigureAwait(false);
+
+        Assert.That(player.Inventory!.Items.Any(i => i.Definition == visible.Definition), Is.True);
+        Assert.That(player.Money, Is.EqualTo(1_000_000 - StorePrice));
+    }
+
     private static void VerifyNotBought(Mock<INpcItemPurchasePlugIn> plugIn)
     {
         plugIn.Verify(p => p.AfterPurchaseAsync(It.IsAny<Player>(), It.IsAny<NonPlayerCharacter>(), It.IsAny<NpcItemPurchaseArgs>(), It.IsAny<Item>()), Times.Never);

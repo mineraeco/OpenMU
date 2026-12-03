@@ -1082,7 +1082,7 @@ Inventory Extensions: {18}</value>
     <value>Your vault has been extended.</value>
   </data>
   <data name="CashShopInventoryExtended" xml:space="preserve">
-    <value>Your inventory has been extended. Select your character again to use the new space.</value>
+    <value>Your inventory has been extended.</value>
   </data>
   <data name="CashShopCharacterClassUnlocked" xml:space="preserve">
     <value>You can now create a character of the class {0}.</value>
@@ -1248,5 +1248,16 @@ Inventory Extensions: {18}</value>
   </data>
   <data name="TradeZenLimitReachedByPartner" xml:space="preserve">
     <value>Trade cancelled: {0} can't receive that much Zen, it would exceed the Zen limit.</value>
+  </data>
+  <data name="StatsResetRequiresGold" xml:space="preserve"><value>Gold membership is required to redistribute stats.</value></data>
+  <data name="MasterResetRequiresVip" xml:space="preserve"><value>An active VIP plan is required to redistribute Master points.</value></data>
+  <data name="EventBoxHeartOfLove" xml:space="preserve">
+    <value>Heart of Love</value>
+  </data>
+  <data name="EventBoxSilverMedal" xml:space="preserve">
+    <value>Silver Medal</value>
+  </data>
+  <data name="EventBoxGoldMedal" xml:space="preserve">
+    <value>Gold Medal</value>
   </data>
 </root>

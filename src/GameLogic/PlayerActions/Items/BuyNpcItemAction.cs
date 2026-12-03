@@ -44,7 +44,7 @@ public class BuyNpcItemAction
             return;
         }
 
-        var storeItem = npcDefinition.MerchantStore.Items.FirstOrDefault(i => i.ItemSlot == slot);
+        var storeItem = npcDefinition.MerchantStore.Items.FirstOrDefault(i => i.ItemSlot == slot && i.Definition is not null);
         if (storeItem is null || storeItem.Definition is { IsActive: false })
         {
             await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.ItemUnknown)).ConfigureAwait(false);

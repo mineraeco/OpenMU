@@ -487,6 +487,11 @@ public static class ItemExtensions
     /// <returns>The factor.</returns>
     public static float GetCurrentDurabilityFactor(this Item item)
     {
+        if (item.IsTimeLimited())
+        {
+            return item.IsExpired(DateTime.UtcNow) ? 0 : 1;
+        }
+
         if (item.Durability == 0)
         {
             return 0;

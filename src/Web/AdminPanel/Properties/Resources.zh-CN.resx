@@ -2852,4 +2852,14 @@
   <data name="Configure" xml:space="preserve">
     <value>配置</value>
   </data>
+  <data name="SearchConfiguration" xml:space="preserve"><value>搜索配置</value></data>
+  <data name="CashShopSelectPackage" xml:space="preserve">
+    <value>选择礼包 {0}</value>
+  </data>
+  <data name="CashShopDeleteSelectedPackages" xml:space="preserve">
+    <value>删除选中的礼包</value>
+  </data>
+  <data name="CashShopDeleteSelectedPackagesQuestion" xml:space="preserve">
+    <value>从目录中移除选中的 {0} 个礼包？保存后删除才会生效。</value>
+  </data>
 </root>

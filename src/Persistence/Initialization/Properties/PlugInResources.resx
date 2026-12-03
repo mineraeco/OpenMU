@@ -532,4 +532,6 @@
   <data name="DevilSquareRewardTiersUpdatePlugIn_Description" xml:space="preserve">
     <value>Configures the Devil Square rewards by tiers, so that every ranked player gets a reward instead of only the ranks 1 to 4: up to six players by rank, with more players by rank percentage. The amounts of the ranks 1 to 4 are kept as the amounts of the tiers 1 to 4.</value>
   </data>
+  <data name="SecondWingClasses_Name" xml:space="preserve"><value>Class change for second wings</value></data>
+  <data name="SecondWingClasses_Description" xml:space="preserve"><value>Requires the first class change for the second wings of wizards, knights, elves and summoners.</value></data>
 </root>

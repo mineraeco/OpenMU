@@ -34,6 +34,8 @@ public class GuildServer : IGuildServer
     private readonly IDictionary<uint, GuildContainer> _guildDictionary;
     private readonly IDictionary<Guid, uint> _guildIdMapping;
     private readonly IdGenerator _idGenerator;
+    private readonly AsyncLock _leadershipLock = new();
+
     private readonly AsyncLock _inactiveGuildMasterLock = new();
     private readonly IGuildChangePublisher _changePublisher;
     private readonly IPersistenceContextProvider _persistenceContextProvider;
@@ -195,9 +197,27 @@ public class GuildServer : IGuildServer
                 guildMember.GuildId = guild.Guild.Id;
                 guild.Guild.Members.Add(guildMember);
 
-                await guild.DatabaseContext.SaveChangesAsync().ConfigureAwait(false);
+                try
+                {
+                    if (!await guild.DatabaseContext.SaveChangesAsync().ConfigureAwait(false))
+                    {
+                        guild.Guild.Members.Remove(guildMember);
+                        guild.DatabaseContext.Detach(guildMember);
+                        return;
+                    }
+                }
+                catch
+                {
+                    guild.Guild.Members.Remove(guildMember);
+                    guild.DatabaseContext.Detach(guildMember);
+                    throw;
+                }
+
                 guild.Members.Add(characterId, new GuildListEntry { PlayerName = characterName, PlayerPosition = guildMember.Status, ServerId = serverId });
-                await this._changePublisher.AssignGuildToPlayerAsync(serverId, characterName, new GuildMemberStatus(guildId, guildMember.Status)).ConfigureAwait(false);
+                if (serverId != byte.MaxValue)
+                {
+                    await this._changePublisher.AssignGuildToPlayerAsync(serverId, characterName, new GuildMemberStatus(guildId, guildMember.Status)).ConfigureAwait(false);
+                }
             }
         }
         catch (Exception ex)
@@ -291,10 +311,15 @@ public class GuildServer : IGuildServer
     }
 
     /// <inheritdoc/>
-    public async ValueTask<bool> TransferLeadershipAsync(uint guildId, string characterName)
+    public ValueTask<bool> TransferLeadershipAsync(uint guildId, string characterName)
+        => this.TransferLeadershipAsync(guildId, characterName, null);
+
+    /// <inheritdoc/>
+    public async ValueTask<bool> TransferLeadershipAsync(uint guildId, string characterName, Guid? expectedMaster)
     {
         try
         {
+            using var transferLock = await this._leadershipLock.LockAsync().ConfigureAwait(false);
             if (this.GetGuildContainer(guildId, characterName) is not { } guild)
             {
                 return false;
@@ -306,7 +331,7 @@ public class GuildServer : IGuildServer
             }
 
             var oldMaster = guild.Guild.Members.FirstOrDefault(m => m.Status == GuildPosition.GuildMaster);
-            if (oldMaster is null || oldMaster.Id == newMaster.Id)
+            if (oldMaster is null || oldMaster.Id == newMaster.Id || (expectedMaster.HasValue && oldMaster.Id != expectedMaster.Value))
             {
                 this._logger.LogWarning("Guild {GuildId} leadership can't be transferred to {CharacterName}: the member already is the guild master, or the guild has none.", guildId, characterName);
                 return false;
@@ -1335,7 +1360,7 @@ public class GuildServer : IGuildServer
 
         if (heir is not null)
         {
-            if (!await this.TransferLeadershipAsync(guildId, heir.CharacterName).ConfigureAwait(false))
+            if (!await this.TransferLeadershipAsync(guildId, heir.CharacterName, master.CharacterId).ConfigureAwait(false))
             {
                 this._logger.LogWarning("Guild {GuildName}: the leadership couldn't be transferred from the inactive master {MasterName} to {HeirName}.", master.GuildName, master.CharacterName, heir.CharacterName);
                 return null;

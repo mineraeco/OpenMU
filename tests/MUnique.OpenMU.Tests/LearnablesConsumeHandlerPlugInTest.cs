@@ -71,6 +71,25 @@ public class LearnablesConsumeHandlerPlugInTest
         });
     }
 
+    /// <summary>
+    /// A learned skill survives a level reset. Equipment skills and other requirements keep their checks.
+    /// </summary>
+    [Test]
+    public async ValueTask LearnedSkillCanBeUsedBelowItsLearningLevelAsync()
+    {
+        var player = await PlayerTestHelper.CreatePlayerAsync().ConfigureAwait(false);
+        var skill = new TestSkill(263);
+        skill.Requirements.Add(new AttributeRequirement { Attribute = Stats.Level, MinimumValue = 180 });
+        var entry = new SkillEntry { Skill = skill };
+
+        Assert.That(player.CompliesRequirements(skill), Is.False);
+        Assert.That(await player.TryConsumeForSkillAsync(entry).ConfigureAwait(false), Is.False);
+        player.SelectedCharacter!.LearnedSkills.Add(entry);
+        Assert.That(await player.TryConsumeForSkillAsync(entry).ConfigureAwait(false), Is.True);
+        skill.Requirements.Add(new AttributeRequirement { Attribute = Stats.TotalEnergy, MinimumValue = 9999 });
+        Assert.That(await player.TryConsumeForSkillAsync(entry).ConfigureAwait(false), Is.False);
+    }
+
     private static Skill CreateSkill(short number, int energyRequirement)
     {
         var skill = new TestSkill(number);

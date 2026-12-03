@@ -61,7 +61,7 @@ public class CastleSiegeRegisterMarkAction
 
             // Persist first so a failed registration never consumes the player's item. If item removal fails afterward,
             // the durable mark is preferred over losing an item without receiving credit.
-            if (await context.IncrementMarksAsync(registration).ConfigureAwait(false) is not { } marks)
+            if (await context.IncrementMarksAsync(registration, Math.Max(1, (int)signOfLord.Durability)).ConfigureAwait(false) is not { } marks)
             {
                 return (CastleSiegeMarkRegistrationResult.GuildNotRegistered, guild.Name, registration.Marks);
             }

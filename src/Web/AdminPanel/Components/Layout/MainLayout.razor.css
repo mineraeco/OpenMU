@@ -1,61 +1,36 @@
 .page {
+    --panel-gutter: clamp(1rem, 3vw, 2.5rem);
     display: flex;
-    flex-direction: row;
+    flex-direction: column;
+    min-height: 100dvh;
+    color: var(--omu-text);
+    background: var(--omu-surface);
+    font-family: system-ui, sans-serif;
 }
-
-main {
-    flex: 1;
-    min-width: 0;
+main { flex: 1; min-width: 0; }
+.main-header, .breadcrumb-bar { background: var(--omu-surface-2); }
+.main-header { position: sticky; top: 0; z-index: 100; padding: 0.65rem var(--panel-gutter); }
+.main-header .container-fluid { padding: 0; }
+.header-content { display: flex; align-items: center; width: 100%; gap: 1rem; }
+.header-search { flex: 1; min-width: 0; max-width: 46rem; }
+.header-actions { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
+.breadcrumb-bar { padding: 0.45rem var(--panel-gutter); font-size: 0.875rem; }
+.breadcrumb-bar ::deep .breadcrumb-nav { display: flex; align-items: center; min-width: 0; }
+.breadcrumb-bar ::deep .breadcrumb { margin: 0; background: transparent; overflow-wrap: anywhere; }
+.breadcrumb-bar ::deep .btn-group { margin-right: 0.8rem; }
+.content { padding: 1.35rem var(--panel-gutter) 2rem; }
+.content ::deep h1 { font-size: 1.75rem; font-weight: 660; line-height: 1.2; letter-spacing: -0.028em; text-wrap: balance; }
+main ::deep :is(a, button, summary, select, input, textarea):focus-visible { outline: 2px solid var(--omu-link); outline-offset: 2px; }
+@media (min-width: 768px) {
+    .page { flex-direction: row; }
+    .sidebar { position: sticky; top: 0; height: 100dvh; flex: 0 0 15.25rem; }
 }
-
-.sidebar {
-    background-image: var(--omu-sidebar-gradient);
-}
-
-.header-search {
-    max-width: 48rem;
-}
-
-.main-header {
-    top: 0;
-    z-index: 99;
-    position: sticky;
-}
-
-.breadcrumb-bar {
-    min-height: 2.5rem;
-    background-color: var(--omu-surface-2);
-}
-
-.breadcrumb-bar ::deep .breadcrumb-nav {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    flex: 1;
-}
-
-.breadcrumb-bar ::deep .breadcrumb {
-    margin-bottom: 0;
-    padding: 0.25rem 0;
-    background-color: transparent;
-}
-
-.breadcrumb-bar ::deep .btn-group {
-    margin-right: 1rem;
-}
-
 @media (max-width: 767.98px) {
-    .header-content {
-        flex-direction: column;
-        align-items: stretch !important;
-        gap: 0.5rem;
-        padding: 0.5rem 0;
-    }
-
-    .header-actions {
-        margin-left: 0 !important;
-        text-align: right;
-    }
+    .main-header { position: relative; z-index: 6; }
+    .header-content { flex-wrap: wrap; gap: 0.6rem; }
+    .header-search { flex: 1 1 12rem; }
+    .header-actions { gap: 0.6rem; }
+    .content ::deep h1 { font-size: 1.5rem; }
 }
 
 #blazor-error-ui {

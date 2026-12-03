@@ -107,6 +107,11 @@ public class GameMap
     /// </summary>
     public bool IsTornDown => this._isTornDown;
 
+    /// <summary>Finds a configured map monster, including while it is waiting to respawn outside the view area.</summary>
+    /// <param name="number">The configured monster number.</param>
+    public Monster? FindMonster(short number)
+        => this._objectsInMap.Values.OfType<Monster>().FirstOrDefault(monster => monster.Definition.Number == number && monster.SpawnArea.SpawnTrigger == SpawnTrigger.Automatic);
+
     /// <summary>
     /// Gets the object with the specified identifier.
     /// </summary>

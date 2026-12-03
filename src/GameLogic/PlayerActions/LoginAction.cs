@@ -233,7 +233,7 @@ public class LoginAction
                 return (false, null);
             }
 
-            if (player.GameContext.OfflinePlayerManager.TryGetPlayer(username, out var offlinePlayer))
+            if (await player.GameContext.OfflinePlayerManager.GetPlayerForLoginAsync(username).ConfigureAwait(false) is { } offlinePlayer)
             {
                 // The player takes over the place of its offline player. It needs a free place only when the
                 // offline player isn't logged in anymore, e.g. because its session ended in the meantime.
@@ -244,7 +244,7 @@ public class LoginAction
                     return await RefuseBecauseFullAsync(player, context).ConfigureAwait(false);
                 }
 
-                var isTemplateOffline = offlinePlayer!.IsTemplatePlayer;
+                var isTemplateOffline = offlinePlayer.IsTemplatePlayer;
                 if (!isTemplateOffline)
                 {
                     if (!await gameServerContext.LoginServer.TryLoginAsync(username, gameServerContext.Id).ConfigureAwait(false))

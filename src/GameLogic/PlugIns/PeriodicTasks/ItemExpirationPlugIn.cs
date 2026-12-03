@@ -14,7 +14,7 @@ using MUnique.OpenMU.PlugIns;
 /// the player is told, an equipped item loses its effect, and the client shows the item as expired.
 /// </summary>
 /// <remarks>
-/// An expired item stays in the inventory. That it has no effect doesn't depend on this plugin: the power-ups
+/// By default an expired item stays in the inventory. A world can opt to remove it. That it has no effect doesn't depend on this plugin: the power-ups
 /// of an expired item aren't created at all. The plugin only applies the change to an item which was equipped
 /// when it expired, and updates the client. One periodic check for all players is enough, because the periods
 /// are days; a timer per player would have to be updated with every change of the inventory.
@@ -59,7 +59,7 @@ public class ItemExpirationPlugIn : IPeriodicTaskPlugIn, ISupportCustomConfigura
             foreach (var item in inventory.Items.Where(item => item.IsExpired(now) && !handledItems.Contains(item)).ToList())
             {
                 // Only an item which was handled completely is skipped later; after a failure, the next check tries again.
-                if (await HandleExpiredItemAsync(player, item).ConfigureAwait(false))
+                if (await HandleExpiredItemAsync(player, item, configuration.RemoveExpiredItems).ConfigureAwait(false) && !configuration.RemoveExpiredItems)
                 {
                     handledItems.Add(item);
                 }
@@ -85,19 +85,33 @@ public class ItemExpirationPlugIn : IPeriodicTaskPlugIn, ISupportCustomConfigura
     /// </summary>
     /// <param name="player">The player.</param>
     /// <param name="item">The expired item.</param>
+    /// <param name="remove">Whether to remove the expired item.</param>
     /// <returns><c>true</c>, if the item was handled completely.</returns>
-    private static async ValueTask<bool> HandleExpiredItemAsync(Player player, Item item)
+    private static async ValueTask<bool> HandleExpiredItemAsync(Player player, Item item, bool remove)
     {
         try
         {
-            if (player.Inventory?.EquippedItems.Contains(item) == true
+            if (remove)
+            {
+                if (player.Inventory?.GetItem(item.ItemSlot) != item)
+                {
+                    return false;
+                }
+
+                await player.DestroyInventoryItemAsync(item).ConfigureAwait(false);
+            }
+            else if (player.Inventory?.EquippedItems.Contains(item) == true
                 && player.Inventory.AsInventoryStorage is { } inventoryStorage)
             {
                 // The power-ups of the item are created again, which gives none for an expired item.
                 await inventoryStorage.RaiseEquippedItemsChangedAsync(item, true).ConfigureAwait(false);
             }
 
-            await player.InvokeViewPlugInAsync<IItemUpgradedPlugIn>(p => p.ItemUpgradedAsync(item)).ConfigureAwait(false);
+            if (!remove)
+            {
+                await player.InvokeViewPlugInAsync<IItemUpgradedPlugIn>(p => p.ItemUpgradedAsync(item)).ConfigureAwait(false);
+            }
+
             var itemName = item.Definition?.Name.GetTranslation(player.Culture) ?? item.ToString();
             await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.ItemHasExpired), itemName).ConfigureAwait(false);
             return true;

@@ -92,3 +92,8 @@ can be refactored opportunistically when you're already touching it.
 
 Some parts of the codebase knowingly violate the rules and say so in a comment.
 Leave them alone unless fixing them is the task.
+
+## MekkaMU project notes
+
+For changes to MekkaMU, update the Obsidian vault in `mekkamu-memo/mekka-mu`.
+Keep the server rules, checklist, verification results, and release status current there.

@@ -170,6 +170,36 @@ public class ResetCharacterActionTest
         Assert.That(player.SelectedCharacter.Experience, Is.LessThan(player.GameContext.ExperienceTable[levelAfterReset + 1]));
     }
 
+    /// <summary>Resets share an account allowance and the allowance renews at midnight in São Paulo.</summary>
+    [TestCase(0, 5, 25)]
+    [TestCase(1, 10, 50)]
+    [TestCase(2, 15, 150)]
+    [TestCase(3, 20, 300)]
+    public async Task DailyRewardRenewsAtLocalMidnightAsync(int tier, int reward, int cap)
+    {
+        var player = await PlayerTestHelper.CreatePlayerAsync().ConfigureAwait(false);
+        var account = player.Account!;
+        var counters = new List<MUnique.OpenMU.AttributeSystem.StatAttribute>
+        {
+            new(Stats.ResetRewardDay, 0),
+            new(Stats.ResetRewardCoins, 0),
+        };
+        Moq.Mock.Get(account).Setup(a => a.Attributes).Returns(counters);
+        var config = new ResetConfiguration { CoinsPerReset = 20, DailyCoinLimit = 100, RewardTimeZone = "America/Sao_Paulo" };
+        var beforeMidnight = new DateTime(2026, 12, 2, 2, 59, 59, DateTimeKind.Utc);
+        player.Attributes!.AddElement(new MUnique.OpenMU.AttributeSystem.ConstantElement(tier), Stats.IsVip);
+        config.VipTiers = [new VipResetTier { Tier = tier, CoinsPerReset = reward, DailyCoinLimit = cap }];
+        for (var reset = 0; reset <= cap / reward; reset++)
+        {
+            ResetCoinReward.Apply(player, config, beforeMidnight);
+        }
+
+        Assert.That(account.WCoinC, Is.EqualTo(cap));
+        ResetCoinReward.Apply(player, config, beforeMidnight.AddSeconds(1));
+        Assert.That(account.WCoinC, Is.EqualTo(cap + reward));
+        Assert.That(counters[1].Value, Is.EqualTo(reward));
+    }
+
     private static async ValueTask AddRequiredItemsAsync(Player player, ItemDefinition requiredItem, int count)
     {
         for (byte i = 0; i < count; i++)

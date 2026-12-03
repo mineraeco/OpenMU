@@ -36,7 +36,7 @@ public sealed partial class EditConfig : EditBase
     /// <summary>
     /// Gets a value indicating whether collection properties should be hidden.
     /// </summary>
-    private bool HideCollections => this.NavigationManager.Uri.EndsWith("hide-collections");
+    private bool HideCollections => this.NavigationManager.ToAbsoluteUri(this.NavigationManager.Uri).AbsolutePath.TrimEnd('/').EndsWith("/hide-collections", StringComparison.Ordinal);
 
     /// <summary>
     /// Gets the closed <see cref="AutoForm{T}"/> type for the current <see cref="EditBase.Type"/>.

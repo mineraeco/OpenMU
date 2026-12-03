@@ -52,17 +52,22 @@ public class CashShopActionsTest
     }
 
     /// <summary>
-    /// Tests that the cash shop can't be opened outside of the safezone.
+    /// Tests that the shop shows the balance and accepts purchases outside the safe zone.
     /// </summary>
     [Test]
-    public async Task OpenOutsideOfSafezoneIsDeniedAsync()
+    public async Task BuyOutsideOfSafezoneAsync()
     {
         var player = await CreatePlayerAsync(isAtSafezone: false).ConfigureAwait(false);
 
+        player.Account!.WCoinC = 100;
         await this._actions.OpenAsync(player).ConfigureAwait(false);
+        await this._actions.ShowPointsAsync(player).ConfigureAwait(false);
+        await this._actions.BuyAsync(player, OptionsPackage, 11, CashShopCoinType.WCoinC).ConfigureAwait(false);
 
-        Assert.That(player.IsCashShopOpen, Is.False);
-        GetView(player).Verify(v => v.ShowOpenResultAsync(false), Times.Once);
+        Assert.That(player.IsCashShopOpen, Is.True);
+        GetView(player).Verify(v => v.ShowPointsAsync(player.Account), Times.AtLeastOnce);
+        GetView(player).Verify(v => v.ShowBuyResultAsync(CashShopBuyResult.Success), Times.Once);
+        Assert.That(player.Account.WCoinC, Is.EqualTo(50));
     }
 
     /// <summary>
@@ -622,8 +627,7 @@ public class CashShopActionsTest
     }
 
     /// <summary>
-    /// Tests that an opened cash shop can't be used anymore when the player left the safezone,
-    /// e.g. to keep it from being used while trading.
+    /// Tests that a player cannot buy or collect items while busy with an NPC.
     /// </summary>
     [Test]
     public async Task ActionsAreRefusedWhenNotAllowedAnymoreAsync()
@@ -631,7 +635,7 @@ public class CashShopActionsTest
         var player = await this.CreateOpenedCashShopPlayerAsync().ConfigureAwait(false);
         player.Account!.WCoinC = 100;
         await AddStorageItemAsync(player, player.Account.GetId(), 11, isGift: false, DateTime.UtcNow, productSequence: 1).ConfigureAwait(false);
-        player.CurrentMap!.Terrain.SafezoneMap[player.Position.X, player.Position.Y] = false;
+        Assert.That(await player.PlayerState.TryAdvanceToAsync(PlayerState.NpcDialogOpened).ConfigureAwait(false), Is.True);
 
         await this._actions.BuyAsync(player, OptionsPackage, 11, CashShopCoinType.WCoinC).ConfigureAwait(false);
         await this._actions.UseStorageItemAsync(player, 0, 11).ConfigureAwait(false);

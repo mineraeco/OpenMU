@@ -7,11 +7,13 @@ namespace MUnique.OpenMU.Web.Shared.Components.Form;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.Logging;
+using MUnique.OpenMU.DataModel;
 using MUnique.OpenMU.DataModel.Composition;
 using MUnique.OpenMU.Web.Shared.ComponentBuilders;
 using MUnique.OpenMU.Web.Shared.Services;
@@ -138,21 +140,32 @@ public class AutoFields : ComponentBase
         int i = 0;
         foreach (var propertyInfo in this.Properties)
         {
-            IComponentBuilder? componentBuilder = null;
-            try
+            i = this.BuildField(builder, propertyInfo, i);
+        }
+    }
+
+    /// <summary>Renders one property with the editor registered for its type.</summary>
+    /// <param name="builder">The render tree builder.</param>
+    /// <param name="propertyInfo">The property being edited.</param>
+    /// <param name="i">The starting sequence number.</param>
+    /// <returns>The next sequence number.</returns>
+    protected int BuildField(RenderTreeBuilder builder, PropertyInfo propertyInfo, int i)
+    {
+        IComponentBuilder? componentBuilder = null;
+        try
+        {
+            componentBuilder = Builders.FirstOrDefault(b => b.CanBuildComponent(propertyInfo));
+            if (componentBuilder != null)
             {
-                componentBuilder = Builders.FirstOrDefault(b => b.CanBuildComponent(propertyInfo));
-                if (componentBuilder != null)
-                {
-                    // TODO: Build something around groups (same DisplayAttribute.GroupName)
-                    i = componentBuilder.BuildComponent(this.Context.Model, propertyInfo, builder, i, this.NotificationService);
-                }
-            }
-            catch (Exception ex)
-            {
-                this.Logger.LogError(ex, $"Error building component for property {this.Context.Model.GetType().Name}.{propertyInfo.Name} with component builder {componentBuilder}: {ex.Message}{Environment.NewLine}{ex.StackTrace}");
+                return componentBuilder.BuildComponent(this.Context.Model, propertyInfo, builder, i, this.NotificationService);
             }
         }
+        catch (Exception ex)
+        {
+            this.Logger.LogError(ex, $"Error building component for property {this.Context.Model.GetType().Name}.{propertyInfo.Name} with component builder {componentBuilder}: {ex.Message}{Environment.NewLine}{ex.StackTrace}");
+        }
+
+        return i;
     }
 
     private static IReadOnlyList<PropertyMetadata> CreatePropertyMetadata(Type type)
@@ -179,8 +192,9 @@ public class AutoFields : ComponentBase
             return true;
         }
 
+        var caption = metadata.DisplayAttribute?.GetName() ?? this.Context.Model.GetType().GetPropertyCaption(metadata.Property.Name);
         return metadata.Property.Name.Contains(this.SearchTerm, StringComparison.OrdinalIgnoreCase)
-               || (metadata.DisplayAttribute?.GetName()?.Contains(this.SearchTerm, StringComparison.OrdinalIgnoreCase) ?? false);
+               || CultureInfo.CurrentUICulture.CompareInfo.IndexOf(caption, this.SearchTerm.Trim(), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
     }
 
     private sealed record PropertyMetadata(

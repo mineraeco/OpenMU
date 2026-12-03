@@ -66,6 +66,34 @@ public class ItemRegistrationTest
         Assert.That(registeredStat?.Value ?? 0, Is.EqualTo(0));
     }
 
+    /// <summary>Rena and the Sign of Lord share an item definition but belong to different events.</summary>
+    [Test]
+    public void GoldenArcherOnlyRegistersRena()
+    {
+        var rule = new NpcItemRegistrationRule { NpcNumber = 236, AcceptedItemGroup = 14, AcceptedItemNumber = 21 };
+        var definition = new ItemDefinition { Group = 14, Number = 21 };
+        Assert.That(rule.Accepts(new Item { Definition = definition, Level = 0 }), Is.True);
+        Assert.That(rule.Accepts(new Item { Definition = definition, Level = 3 }), Is.False);
+    }
+
+    /// <summary>Registers a single Rena using the default Golden Archer reward.</summary>
+    [Test]
+    public async Task RegisterAsync_DefaultGoldenArcherPaysForOneRenaAsync()
+    {
+        var player = await CreatePlayerWithPlugInAsync().ConfigureAwait(false);
+        player.GameContext.FeaturePlugIns.GetPlugIn<ItemRegistrationFeaturePlugIn>()!.Configuration = new ItemRegistrationConfiguration();
+        player.GameContext.Configuration.MaximumInventoryMoney = int.MaxValue;
+        player.OpenedNpc = new Mock<NonPlayerCharacter>(new MonsterSpawnArea(), new MonsterDefinition { Number = 236 }, player.CurrentMap!).Object;
+        var rena = new Item { Definition = new ItemDefinition { Group = 14, Number = 21, Width = 1, Height = 1 }, ItemSlot = 12 };
+        await player.Inventory!.AddItemAsync(12, rena).ConfigureAwait(false);
+        var balance = player.Money;
+
+        await this._action.RegisterAsync(player).ConfigureAwait(false);
+
+        Assert.That(player.Money, Is.EqualTo(balance + 100_000_000));
+        Assert.That(player.Inventory.ItemStorage.Items, Does.Not.Contain(rena));
+    }
+
     /// <summary>
     /// Tests that registering an item successfully increments the registered items count.
     /// </summary>

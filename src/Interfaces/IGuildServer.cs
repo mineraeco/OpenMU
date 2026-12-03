@@ -139,6 +139,13 @@ public interface IGuildServer
     /// </returns>
     ValueTask<bool> TransferLeadershipAsync(uint guildId, string characterName);
 
+    /// <summary>Transfers leadership only while the initiating member is still the guild master.</summary>
+    /// <param name="guildId">The runtime guild id.</param>
+    /// <param name="characterName">The successor's character name.</param>
+    /// <param name="expectedMaster">The initiating master, or null for a trusted system operation.</param>
+    /// <returns>Whether the transfer was persisted.</returns>
+    ValueTask<bool> TransferLeadershipAsync(uint guildId, string characterName, Guid? expectedMaster);
+
     /// <summary>
     /// Takes the guild master position from guild masters which haven't been seen in the game for the specified time.
     /// The position goes to the most senior active member (assistant, battle master, other member); the previous

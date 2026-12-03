@@ -37,6 +37,6 @@ public class MuHelperConfigurationUpdatePlugIn : IMuHelperConfigurationUpdatePlu
             return;
         }
 
-        await connection.SendMuHelperConfigurationDataAsync(data).ConfigureAwait(false);
+        await connection.SendMuHelperConfigurationDataAsync(data[..Math.Min(data.Length, MuHelperSettingsSerializer.LegacySize)]).ConfigureAwait(false);
     }
 }

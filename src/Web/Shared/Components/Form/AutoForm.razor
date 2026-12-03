@@ -3,14 +3,21 @@
 <div class="auto-form-container">
     @if (ShowSearch)
     {
-        <SearchInput Class="mb-3"
+        <SearchInput Class="mb-3" Placeholder="@Resources.FilterFields"
                      Value="@(this._currentSearchTerm ?? string.Empty)"
                      ValueChanged="@(value => this._currentSearchTerm = value)" />
     }
 
     <EditForm Model="@Model" OnValidSubmit="OnValidSubmit" class="auto-form">
         <DataAnnotationsValidator />
-        <AutoFields HideCollections="@this.HideCollections" SearchTerm="@this._currentSearchTerm" />
+        @if (this.Model is MUnique.OpenMU.DataModel.Configuration.GameConfiguration)
+        {
+            <GameConfigurationFields HideCollections="@this.HideCollections" SearchTerm="@this._currentSearchTerm" />
+        }
+        else
+        {
+            <AutoFields HideCollections="@this.HideCollections" SearchTerm="@this._currentSearchTerm" />
+        }
         <ValidationSummary />
         <div class="form-actions">
             <button type="submit" class="btn btn-primary" disabled="@this.IsProcessing">

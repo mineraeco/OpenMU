@@ -99,36 +99,12 @@ public class KanturuTowerTests
         Assert.That(ensured, Is.False);
     }
 
-    /// <summary>
-    /// Tests that the tower entry point comes from the configured transition.
-    /// </summary>
+    /// <summary>Re-entry after victory goes to the refinery, independent of the battle transition.</summary>
     [Test]
-    public void GetTowerEntryPoint_WithTransition_ReturnsEntryPoint()
+    public void GetTowerEntryPoint_UsesRefineryArrival()
     {
-        var definition = new KanturuEventDefinition
-        {
-            Phases = new List<KanturuPhaseDefinition>
-            {
-                new()
-                {
-                    Kind = KanturuPhaseKind.Transition,
-                    Transition = new KanturuTransitionDefinition { EntryPointX = 79, EntryPointY = 98 },
-                },
-            },
-        };
-
-        var entryPoint = KanturuTowerEntry.GetTowerEntryPoint(definition);
-
-        Assert.That(entryPoint, Is.EqualTo(new Point(79, 98)));
-    }
-
-    /// <summary>
-    /// Tests that no entry point is returned without a configured transition.
-    /// </summary>
-    [Test]
-    public void GetTowerEntryPoint_WithoutTransition_ReturnsNull()
-    {
-        Assert.That(KanturuTowerEntry.GetTowerEntryPoint(new KanturuEventDefinition()), Is.Null);
+        var definition = new KanturuEventDefinition { RefineryArrivalX = 79, RefineryArrivalY = 174 };
+        Assert.That(KanturuTowerEntry.GetTowerEntryPoint(definition), Is.EqualTo(new Point(79, 174)));
     }
 
     /// <summary>

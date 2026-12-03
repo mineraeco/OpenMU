@@ -38,9 +38,10 @@ public class LogInHandlerPlugIn : ISubPacketHandlerPlugIn
     /// <inheritdoc/>
     public async ValueTask HandlePacketAsync(Player player, Memory<byte> packet)
     {
-        if (packet.Length < 42)
+        // Classic clients send the full serial or omit it, producing two sizes per layout.
+        if (packet.Length == LoginShortPassword.Length || packet.Length == Login075.Length || packet.Length < 42)
         {
-            if (packet.Length > 28 + 3)
+            if (packet.Length != Login075.Length && packet.Length > 28 + 3)
             {
                 LoginShortPassword message = packet;
                 await this.HandleLoginAsync(player, this.Decrypt(message.Username), this.Decrypt(message.Password), message.TickCount, ClientVersionResolver.Resolve(message.ClientVersion)).ConfigureAwait(false);

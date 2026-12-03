@@ -76,6 +76,15 @@ public class InventoryStorage : Storage, IInventoryStorage
             this.Extensions = extensions;
         }
 
+        // A corrected class requirement can invalidate wings worn before the configuration update.
+        if (this.ItemArray[WingsSlot] is { Definition.QualifiedCharacters: { } qualified } equipped
+            && player.SelectedCharacter.CharacterClass is { } characterClass
+            && !qualified.Contains(characterClass))
+        {
+            this.ItemArray[WingsSlot] = null;
+            itemsWithoutPlace.Add(equipped);
+        }
+
         if (itemsWithoutPlace.Count > 0)
         {
             // The items are still in the item storage. Like in the Storage, each one is removed only after
@@ -226,6 +235,24 @@ public class InventoryStorage : Storage, IInventoryStorage
         {
             await handler(eventArgs).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Makes newly purchased storage available after the cash shop receipt has committed.
+    /// </summary>
+    internal void ActivatePurchasedExtensions()
+    {
+        var character = this._player.SelectedCharacter!;
+        var size = RowsOfOneExtension * RowSize;
+        var extensions = this.Extensions.ToList();
+        while (extensions.Count < character.InventoryExtensions)
+        {
+            var offset = checked((byte)(FirstExtensionItemSlotIndex + (extensions.Count * size)));
+            var adapter = new ItemStorageAdapter(character.Inventory!, offset, (byte)size);
+            extensions.Add(new Storage(size, 0, offset, adapter));
+        }
+
+        this.Extensions = extensions;
     }
 
     /// <summary>

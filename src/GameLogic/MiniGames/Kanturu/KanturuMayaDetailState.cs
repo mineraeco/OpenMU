@@ -13,6 +13,9 @@ public enum KanturuMayaDetailState : byte
     /// <summary>No direction.</summary>
     None = 0,
 
+    /// <summary>Waiting for Maya wave 1.</summary>
+    Standby1 = 1,
+
     /// <summary>Notify cinematic - camera pan + Maya rise animation (KANTURU_MAYA_DIRECTION_NOTIFY).</summary>
     Notify = 2,
 
@@ -22,17 +25,26 @@ public enum KanturuMayaDetailState : byte
     /// <summary>Phase 1 boss (Maya Left Hand) - shows HUD.</summary>
     Maya1 = 4,
 
+    /// <summary>Waiting for Maya wave 2.</summary>
+    Standby2 = 7,
+
     /// <summary>Phase 2 monster wave active - shows HUD.</summary>
     Monster2 = 8,
 
     /// <summary>Phase 2 boss (Maya Right Hand) - shows HUD.</summary>
     Maya2 = 9,
 
+    /// <summary>Waiting for Maya wave 3.</summary>
+    Standby3 = 12,
+
     /// <summary>Phase 3 monster wave active - shows HUD.</summary>
     Monster3 = 13,
 
     /// <summary>Phase 3 bosses (both hands) - shows HUD.</summary>
     Maya3 = 14,
+
+    /// <summary>Both hands were defeated.</summary>
+    EndMaya3 = 15,
 
     /// <summary>
     /// Maya phase 3 end cycle - triggers the full Maya explosion + player fall cinematic

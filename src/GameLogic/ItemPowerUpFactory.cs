@@ -343,6 +343,25 @@ public class ItemPowerUpFactory : IItemPowerUpFactory
             }
         }
 
+        // Rentals may have been delivered without the links a normal drop generates for its guaranteed options.
+        if (item.IsTimeLimited() && item.Definition is { Group: 13 } definition)
+        {
+            var intrinsic = definition.PossibleItemOptions
+                .Where(group => group.AddsRandomly && group.AddChance >= 1 && group.MaximumOptionsPerItem >= group.PossibleOptions.Count)
+                .SelectMany(group => group.PossibleOptions)
+                .Where(option => option.LevelDependentOptions.Count == 0 && !options.Any(link => link.ItemOption == option));
+            foreach (var option in intrinsic)
+            {
+                if (option.PowerUpDefinition is { Boost: not null } powerUp)
+                {
+                    foreach (var wrapper in PowerUpWrapper.CreateByPowerUpDefinition(powerUp, attributeHolder))
+                    {
+                        yield return wrapper;
+                    }
+                }
+            }
+        }
+
         foreach (var powerUpWrapper in this.CreateExcellentAndAncientBasePowerUpWrappers(item, attributeHolder))
         {
             yield return powerUpWrapper;

@@ -18,11 +18,13 @@ using MUnique.OpenMU.GameLogic.PlayerActions.Skills;
 using MUnique.OpenMU.GameLogic.PlugIns;
 using MUnique.OpenMU.GameLogic.Properties;
 using MUnique.OpenMU.GameLogic.Views;
+using MUnique.OpenMU.GameLogic.Views.MuHelper;
 using MUnique.OpenMU.GameLogic.Views.World;
 using MUnique.OpenMU.GameServer.RemoteView.World;
 using MUnique.OpenMU.Interfaces;
 using MUnique.OpenMU.Network.Packets.ServerToClient;
 using MUnique.OpenMU.Network.PlugIns;
+using MUnique.OpenMU.Pathfinding;
 
 /// <summary>
 /// Tests for sending the warp list of the server to the open source client.
@@ -280,6 +282,47 @@ public class WarpListTests
         var view = Mock.Get(player.ViewPlugIns.GetPlugIn<IShowMessagePlugIn>()!);
         view.Verify(v => v.ShowMessageAsync(It.IsAny<string>(), It.IsAny<MessageType>()), Times.Never);
         Assert.That(player.Money, Is.EqualTo(90000));
+    }
+
+    /// <summary>All classes use the same Move levels, including the level 400 exception.</summary>
+    [Test]
+    public async Task MoveUsesTheWorldClassDiscountAsync()
+    {
+        var player = await PlayerTestHelper.CreatePlayerAsync().ConfigureAwait(false);
+        player.GameContext.Configuration.CharacterClasses.Add(new Persistence.BasicModel.CharacterClass { LevelWarpRequirementReductionPercent = 34 });
+        var warp = CreateWarp(1, "Test", 1, 140, 0);
+        Assert.That(warp.GetLevelRequirementFor(player), Is.EqualTo(92));
+        warp.LevelRequirement = 400;
+        Assert.That(warp.GetLevelRequirementFor(player), Is.EqualTo(400));
+    }
+
+    /// <summary>
+    /// A Move between two destinations on the same map ends the hunt and tells the client to stop.
+    /// </summary>
+    [Test]
+    public async Task MoveWithinMapStopsRunningHelperAsync()
+    {
+        var player = await PlayerTestHelper.CreatePlayerAsync().ConfigureAwait(false);
+        player.Attributes![Stats.Level] = 100;
+        player.Money = 100000;
+        var warp = CreateWarp(1, "Dungeon 1", 1, 0, 0);
+        warp.Gate!.Map = player.CurrentMap!.Definition;
+        warp.Gate.X1 = warp.Gate.X2 = 120;
+        warp.Gate.Y1 = warp.Gate.Y2 = 230;
+        var view = Mock.Get(player.ViewPlugIns.GetPlugIn<IMuHelperStatusUpdatePlugIn>()!);
+        Assert.That(await player.MuHelper.TryStartAsync().ConfigureAwait(false), Is.True);
+        try
+        {
+            await new WarpAction().WarpToAsync(player, warp).ConfigureAwait(false);
+
+            Assert.That(player.Position, Is.EqualTo(new Point(120, 230)));
+            Assert.That(player.Attributes[Stats.IsMuHelperActive], Is.Zero);
+            view.Verify(v => v.StopAsync(), Times.Once);
+        }
+        finally
+        {
+            await player.MuHelper.StopAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>

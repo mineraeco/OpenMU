@@ -64,9 +64,10 @@ public class ResetCharacterAction
 
         var resetProgression = ResetProgressionCalculator.Calculate(this.GetResetCount(), (int)this._player.Attributes[Stats.PointsPerReset], configuration);
 
-        if (this._player.Level < configuration.RequiredLevel)
+        var requiredLevel = VipResetTier.For(this._player)?.RequiredLevel ?? configuration.RequiredLevel;
+        if (this._player.Level < requiredLevel)
         {
-            await this.ShowMessageAsync(nameof(PlayerMessage.RequiredLevelForReset), configuration.RequiredLevel).ConfigureAwait(false);
+            await this.ShowMessageAsync(nameof(PlayerMessage.RequiredLevelForReset), requiredLevel).ConfigureAwait(false);
             return;
         }
 
@@ -85,6 +86,7 @@ public class ResetCharacterAction
         this._player.Attributes[Stats.Level] = configuration.LevelAfterReset;
         this._player.SelectedCharacter.Experience = GetExperienceForLevel(this._player.GameContext, configuration.LevelAfterReset);
         this.UpdateStats(configuration, resetProgression);
+        ResetCoinReward.Apply(this._player, configuration, DateTime.UtcNow);
         if (configuration.MoveHome)
         {
             await this.MoveHomeAsync().ConfigureAwait(false);
@@ -152,7 +154,7 @@ public class ResetCharacterAction
             return false;
         }
 
-        if (resetProgression.RequiredZen > 0 && !this._player.TryRemoveMoney(resetProgression.RequiredZen))
+        if (resetProgression.RequiredZen > 0 && !this._player.TryRemoveMoney(checked((int)resetProgression.RequiredZen)))
         {
             await this.ShowMessageAsync(nameof(PlayerMessage.NotEnoughMoneyForReset), resetProgression.RequiredZen).ConfigureAwait(false);
             return false;

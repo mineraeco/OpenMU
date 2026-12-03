@@ -11,6 +11,12 @@ using MUnique.OpenMU.AttributeSystem;
 /// </summary>
 public class Stats
 {
+    /// <summary>Gets the local calendar day of the account's most recent reset reward.</summary>
+    public static AttributeDefinition ResetRewardDay { get; } = new(new Guid("07898cb0-c1f3-45df-a6d3-ead028385818"), "Reset Reward Day", "Calendar day number of the last reset reward.");
+
+    /// <summary>Gets the WCoin C granted to the account through resets on that day.</summary>
+    public static AttributeDefinition ResetRewardCoins { get; } = new(new Guid("2a87cfa8-226a-4761-acdd-94e31ad69724"), "Reset Reward Coins", "Coins earned from resets on the reward day.");
+
     /// <summary>
     /// Gets the base strength attribute definition.
     /// </summary>

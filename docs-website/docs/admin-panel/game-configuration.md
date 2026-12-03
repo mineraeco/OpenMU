@@ -69,6 +69,12 @@ This is where the values live which most server operators want to change:
 * **Misc** — info range, recovery interval, letter settings, durability
   consumption
 
+The general and full configuration editors group the fields by purpose, starting
+with experience and levels. Use **Filter fields** to find a field by its localized
+label or configuration property name. Expand **Configuration records** to work with the related records. Links above the filter open item drops,
+plugins and monsters. On narrow screens, the fields stack and the navigation
+menu closes after you follow a link.
+
 ### Party experience bonus
 
 A party gets more experience than its members would get alone. The experience of

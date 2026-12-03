@@ -83,6 +83,26 @@ public class GuildActionTest : GuildTestBase
     }
 
     /// <summary>
+    /// A recruit can accept or decline a master's invitation. A reply for another sender cannot consume it.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task GuildInvitationAsync(bool accepted)
+    {
+        await this._guildMasterPlayer.CurrentMap!.AddAsync(this._player).ConfigureAwait(false);
+        await new GuildRequestAction().RequestGuildAsync(this._guildMasterPlayer, this._player.Id).ConfigureAwait(false);
+        Assert.That(this._player.LastGuildRequester, Is.SameAs(this._guildMasterPlayer));
+        var answer = new GuildRequestAnswerAction();
+        await answer.AnswerRequestAsync(this._player, true, ushort.MaxValue).ConfigureAwait(false);
+        Assert.That(this._player.GuildStatus, Is.Null);
+        await answer.AnswerRequestAsync(this._player, accepted, this._guildMasterPlayer.Id).ConfigureAwait(false);
+        await answer.AnswerRequestAsync(this._player, true, this._guildMasterPlayer.Id).ConfigureAwait(false);
+        Assert.That(this._player.GuildStatus?.GuildId, Is.EqualTo(accepted ? this._guildMasterPlayer.GuildStatus?.GuildId : null));
+        Mock.Get(this._guildMasterPlayer.ViewPlugIns.GetPlugIn<IGuildJoinResponsePlugIn>()!)
+            .Verify(p => p!.ShowGuildJoinResponseAsync(accepted ? GuildRequestAnswerResult.Accepted : GuildRequestAnswerResult.Refused), Times.Once);
+    }
+
+    /// <summary>
     /// Tests if the guild member object gets created when the guild master accepts the request.
     /// </summary>
     [Test]

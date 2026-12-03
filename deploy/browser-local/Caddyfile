@@ -1,0 +1,24 @@
+:80 {
+    @socket header Upgrade websocket
+    reverse_proxy @socket game:3000
+    reverse_proxy /api/market/* game:3300
+    @nonJsonSignup {
+        path /api/register
+        method POST
+        not header Content-Type application/json*
+    }
+    respond @nonJsonSignup 415
+    reverse_proxy /api/register 127.0.0.1:3100
+
+    root * /srv/client
+    @entry path /game
+    rewrite @entry /index.html
+    @oldEntry path /online /online/ /game/
+    route @oldEntry {
+        rewrite * /game
+        redir {uri} 308
+    }
+    file_server {
+        precompressed br gzip
+    }
+}

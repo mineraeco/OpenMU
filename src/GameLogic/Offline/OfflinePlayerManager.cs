@@ -39,6 +39,8 @@ public sealed class OfflinePlayerManager
 
         var sentinel = new OfflinePlayer(realPlayer.GameContext);
 
+        using var transition = await sentinel.SessionTransition.LockAsync().ConfigureAwait(false);
+
         // Atomically claim the slot to prevent racing during initialization.
         if (!this._activePlayers.TryAdd(loginName, sentinel))
         {
@@ -54,6 +56,7 @@ public sealed class OfflinePlayerManager
 
         try
         {
+            await realPlayer.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.OfflineLevelingStarted)).ConfigureAwait(false);
             await this.TransitionToOfflineAsync(realPlayer).ConfigureAwait(false);
 
             if (!await sentinel.InitializeAsync(loginName, characterName).ConfigureAwait(false))
@@ -77,9 +80,15 @@ public sealed class OfflinePlayerManager
     /// <param name="loginName">The account login name.</param>
     public async ValueTask StopAsync(string loginName)
     {
-        if (!this._activePlayers.TryRemove(loginName, out var offlinePlayer))
+        if (!this._activePlayers.TryGetValue(loginName, out var offlinePlayer))
         {
             // The session might have been started and stopped outside the manager (e.g. in tests).
+            return;
+        }
+
+        using var transition = await offlinePlayer.SessionTransition.LockAsync().ConfigureAwait(false);
+        if (!this._activePlayers.TryGetValue(loginName, out var current) || current != offlinePlayer)
+        {
             return;
         }
 
@@ -93,8 +102,15 @@ public sealed class OfflinePlayerManager
         }
         finally
         {
-            await offlinePlayer.GameContext.RemovePlayerAsync(offlinePlayer).ConfigureAwait(false);
-            await offlinePlayer.DisposeAsync().ConfigureAwait(false);
+            try
+            {
+                await offlinePlayer.GameContext.RemovePlayerAsync(offlinePlayer).ConfigureAwait(false);
+                await offlinePlayer.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                this._activePlayers.TryRemove(loginName, out _);
+            }
         }
     }
 
@@ -112,6 +128,20 @@ public sealed class OfflinePlayerManager
     /// <returns><c>true</c> if an active session exists; otherwise <c>false</c>.</returns>
     public bool TryGetPlayer(string loginName, out OfflinePlayer? player)
         => this._activePlayers.TryGetValue(loginName, out player);
+
+    /// <summary>Waits for a pending start or stop before login reads the character.</summary>
+    /// <param name="loginName">The account being authenticated.</param>
+    /// <returns>The initialized player when the session is still active.</returns>
+    internal async ValueTask<OfflinePlayer?> GetPlayerForLoginAsync(string loginName)
+    {
+        if (!this._activePlayers.TryGetValue(loginName, out var player))
+        {
+            return null;
+        }
+
+        using var transition = await player.SessionTransition.LockAsync().ConfigureAwait(false);
+        return this._activePlayers.TryGetValue(loginName, out var current) && current == player ? player : null;
+    }
 
     /// <summary>
     /// Adds an offline player session which was started outside of the manager.

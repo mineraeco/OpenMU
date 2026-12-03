@@ -26,6 +26,7 @@ internal class KanturuInitializer : InitializerBase
     /// <inheritdoc />
     public override void Initialize()
     {
+        this.EnsureRefineryTerrain();
         var kanturu = this.Context.CreateNew<MiniGameDefinition>();
         kanturu.SetGuid((short)MiniGameType.Kanturu, 1);
         this.GameConfiguration.MiniGameDefinitions.Add(kanturu);
@@ -46,5 +47,20 @@ internal class KanturuInitializer : InitializerBase
         kanturu.MapCreationPolicy = MiniGameMapCreationPolicy.Shared;
         kanturu.SaveRankingStatistics = false;
         kanturu.AllowParty = true;
+    }
+
+    /// <summary>Installs the walk map with the passage to Elpis open.</summary>
+    internal void EnsureRefineryTerrain()
+    {
+        var map = this.GameConfiguration.Maps.First(m => m.Number == KanturuEvent.Number);
+        const short towerState = (short)MUnique.OpenMU.GameLogic.MiniGames.Kanturu.KanturuState.Tower;
+        if (map.TerrainVariants.All(v => v.Number != towerState) && TerrainUpdateHelper.ReadTerrainResource("Terrain40_OPEN.att") is { } terrain)
+        {
+            var variant = this.Context.CreateNew<GameMapTerrainVariant>();
+            variant.Number = towerState;
+            variant.Description = "Refinery open";
+            variant.TerrainData = terrain;
+            map.TerrainVariants.Add(variant);
+        }
     }
 }

@@ -61,6 +61,24 @@ namespace MUnique.OpenMU.Persistence.Initialization.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Requires the first class change for the second wings of wizards, knights, elves and summoners.
+        /// </summary>
+        public static string SecondWingClasses_Description {
+            get {
+                return ResourceManager.GetString("SecondWingClasses_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Class change for second wings.
+        /// </summary>
+        public static string SecondWingClasses_Name {
+            get {
+                return ResourceManager.GetString("SecondWingClasses_Name", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Adds the new area skill settings for skills like evil spirit, etc. to make them work properly again..
         /// </summary>
         public static string AddAreaSkillSettingsUpdatePlugIn_Description {

@@ -5415,6 +5415,16 @@ namespace MUnique.OpenMU.GameLogic.Properties {
             }
         }
         
+        /// <summary>Gets the localized master skill reset name.</summary>
+        public static string ResetMasterSkillsChatCommandPlugIn_Name {
+            get { return ResourceManager.GetString("ResetMasterSkillsChatCommandPlugIn_Name", resourceCulture); }
+        }
+
+        /// <summary>Gets the localized master skill reset description.</summary>
+        public static string ResetMasterSkillsChatCommandPlugIn_Description {
+            get { return ResourceManager.GetString("ResetMasterSkillsChatCommandPlugIn_Description", resourceCulture); }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Disconnects clients which don&apos;t log in within the configured time after they connected..
         /// </summary>
@@ -9084,5 +9094,23 @@ namespace MUnique.OpenMU.GameLogic.Properties {
 
         /// <summary>Gets the localized TalismanOfMobilityConsumeHandlerPlugIn_Name text.</summary>
         public static string TalismanOfMobilityConsumeHandlerPlugIn_Name => ResourceManager.GetString("TalismanOfMobilityConsumeHandlerPlugIn_Name", resourceCulture)!;
+
+        /// <summary>
+        ///   Looks up a localized string similar to Fills your character’s inventory to the configured Zen limit.
+        /// </summary>
+        public static string ZenChatCommandPlugIn_Description {
+            get {
+                return ResourceManager.GetString("ZenChatCommandPlugIn_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Maximum Zen (testing).
+        /// </summary>
+        public static string ZenChatCommandPlugIn_Name {
+            get {
+                return ResourceManager.GetString("ZenChatCommandPlugIn_Name", resourceCulture);
+            }
+        }
     }
 }

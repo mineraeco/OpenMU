@@ -57,19 +57,26 @@ public class ResetStatsAction
             return;
         }
 
-        if (!this._player.IsAtSafezone())
+        var tier = VipResetTier.For(this._player);
+        if (tier is { ResetStats: false })
+        {
+            await this.ShowMessageAsync("StatsResetRequiresGold").ConfigureAwait(false);
+            return;
+        }
+
+        if (tier is null && !this._player.IsAtSafezone())
         {
             await this.ShowMessageAsync(nameof(PlayerMessage.CantResetStatsNotInSafezone)).ConfigureAwait(false);
             return;
         }
 
-        if (this._player.Level < configuration.RequiredLevel)
+        if (tier is null && this._player.Level < configuration.RequiredLevel)
         {
             await this.ShowMessageAsync(nameof(PlayerMessage.RequiredLevelForStatReset), configuration.RequiredLevel).ConfigureAwait(false);
             return;
         }
 
-        if (!await this.TryConsumeCostsAsync(configuration).ConfigureAwait(false))
+        if (tier is null && !await this.TryConsumeCostsAsync(configuration).ConfigureAwait(false))
         {
             return;
         }

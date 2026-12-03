@@ -50,6 +50,7 @@ public class ItemExpirationExtensionsTest
     {
         Assert.That(new Item { Durability = 1 }.HasEffect(Now), Is.True);
         Assert.That(new Item { Durability = 0 }.HasEffect(Now), Is.False);
+        Assert.That(new Item { Durability = 0, ExpiresAt = Now.AddHours(1) }.HasEffect(Now), Is.True);
         Assert.That(new Item { Durability = 1, ExpiresAt = Now.AddSeconds(1) }.HasEffect(Now), Is.True);
         Assert.That(new Item { Durability = 1, ExpiresAt = Now }.HasEffect(Now), Is.False);
     }

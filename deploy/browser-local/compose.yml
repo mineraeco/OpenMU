@@ -1,0 +1,145 @@
+name: openmu-browser
+services:
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: openmu
+      POSTGRES_PASSWORD: ${DB_ADMIN_PW:?Set DB_ADMIN_PW for the local database}
+    volumes:
+      - dbdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "openmu"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # Build the client plugins against the actual assemblies from this fork.
+  server-source:
+    scale: 0
+    build:
+      context: ../../src
+      dockerfile: Startup/Dockerfile
+
+  game:
+    build:
+      context: ${MU_CLIENT_DIR:-../../../OpenMu-Client-Babylon}/openmu
+      args:
+        OPENMU_IMAGE: openmu-local-base
+        WORLD_EVENT_SCHEDULE: "true"
+        BOSS_REWARDS: "true"
+        AUTO_PARTY: "true"
+        GUILD_RECRUITMENT: "true"
+        VIP_TIERS: "true"
+      additional_contexts:
+        openmu-local-base: service:server-source
+    command: ["-version:season6", "-resolveIP:127.0.0.1", "-deamon"]
+    environment:
+      DB_HOST: database
+      DB_ADMIN_PW: ${DB_ADMIN_PW}
+      MARKETPLACE_SERVICE: "true"
+      MARKETPLACE_AUTO_PAYOUT: "false"
+      BROWSER_AUTO_PARTY: "true"
+      BROWSER_GUILD_RECRUITMENT: "true"
+      MARKETPLACE_ESCROW_SECRET: ${MARKETPLACE_ESCROW_SECRET:?Missing marketplace secret}
+      Database__AssumeExternallyProvisioned: "true"
+    volumes:
+      - admin-keys:/app/data-protection-keys
+    depends_on:
+      database:
+        condition: service_healthy
+
+  proxy:
+    image: openmu-browser-services:local
+    build:
+      context: ${MU_CLIENT_DIR:-../../../OpenMu-Client-Babylon}
+      dockerfile: install/stack/services.Dockerfile
+    command: ["bun", "proxy/main.ts"]
+    network_mode: service:game
+    environment:
+      HOSTNAME: 0.0.0.0
+      ALLOW_TARGETS: 127.0.0.1:44405,127.0.0.1:45901,127.0.0.1:45902,127.0.0.1:45903,127.0.0.1:45904,127.0.0.1:45905,127.0.0.1:45906,127.0.0.1:45980
+      LOG_PACKETS: "off"
+      TRACK_DB_PATH: memory
+    depends_on: [game]
+
+  mumain-relay:
+    profiles: [mumain]
+    image: openmu-browser-services:local
+    pull_policy: never
+    command: ["bun", "proxy/main.ts"]
+    ports:
+      - "127.0.0.1:5174:3000"
+    environment:
+      HOSTNAME: 0.0.0.0
+      ALLOW_TARGETS: game:44406,game:45901,game:45902,game:45903,game:45904,game:45905,game:45906,game:45980
+      WEATHER: "off"
+      TRACK: "off"
+      BAND: "off"
+      PING: "off"
+      LOG_PACKETS: "off"
+    depends_on: [proxy]
+
+  marketplace:
+    image: openmu-browser-services:local
+    pull_policy: never
+    command: ["bun", "marketplace/server/main.ts"]
+    network_mode: service:game
+    environment:
+      # The escrow reader joins data.Item and config.ItemDefinition.
+      DATABASE_URL: postgres://config:config@database:5432/openmu
+      OPENMU_STATUS_URL: http://127.0.0.1:8080/api/population
+      MARKETPLACE_MULTI_CURRENCY: "true"
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      VIP_DATABASE_URL: ${VIP_DATABASE_URL:-}
+      VIP_RETURN_URL: ${VIP_RETURN_URL:-}
+      MARKETPLACE_DB: /data/marketplace/listings.sqlite
+      MARKETPLACE_API_HOST: 0.0.0.0
+      MARKETPLACE_CORS_ORIGIN: http://127.0.0.1:5173
+      MARKETPLACE_SERVICE: "true"
+      MARKETPLACE_AUTO_PAYOUT: "false"
+      BROWSER_AUTO_PARTY: "true"
+      MARKETPLACE_ESCROW_SECRET: ${MARKETPLACE_ESCROW_SECRET}
+      MARKETPLACE_TICKET_SECRET: ${MARKETPLACE_TICKET_SECRET:?Missing marketplace ticket secret}
+    volumes:
+      - market-data:/data
+    depends_on: [proxy]
+
+  web:
+    build:
+      context: ${MU_CLIENT_DIR:-../../../OpenMu-Client-Babylon}
+      dockerfile: install/stack/web.Dockerfile
+      args:
+        VITE_SERVER_LIST_URL: /serverlist.md
+        VITE_REGISTER_API: /api/register
+    ports:
+      - "127.0.0.1:5173:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./serverlist.md:/srv/client/serverlist.md:ro
+      - ./server.json:/srv/client/server.json:ro
+    depends_on: [proxy]
+
+  register:
+    image: openmu-browser-services:local
+    pull_policy: never
+    command: ["bun", "register/server/main.ts"]
+    network_mode: service:web
+    env_file: .env.register
+    environment:
+      HOSTNAME: 127.0.0.1
+      DATABASE_URL: postgres://browser_register@database:5432/openmu
+      RATE_DB_PATH: /data/register/signups.sqlite
+      RATE_LIMIT: ${REGISTER_DAILY_LIMIT:-10}
+    volumes:
+      - register-data:/data/register
+    depends_on:
+      web:
+        condition: service_started
+        restart: true
+
+volumes:
+  dbdata:
+  admin-keys:
+  market-data:
+  register-data:

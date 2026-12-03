@@ -38,6 +38,7 @@ public sealed class OfflinePlayerMuHelper : AsyncDisposable
     private Task? _loopTask;
 
     private bool _isDead;
+    private bool _stopSession;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="OfflinePlayerMuHelper"/> class.
@@ -134,6 +135,13 @@ public sealed class OfflinePlayerMuHelper : AsyncDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
             await this.SafeTickAsync(cancellationToken).ConfigureAwait(false);
+            if (this._stopSession && this._player.Account?.LoginName is { } loginName)
+            {
+                // Disconnect waits for the loop to finish and saves under the persistence lock.
+                // Schedule it outside the locked tick and let this loop return.
+                _ = this._player.GameContext.OfflinePlayerManager.StopAsync(loginName).AsTask();
+                return;
+            }
         }
     }
 
@@ -165,7 +173,7 @@ public sealed class OfflinePlayerMuHelper : AsyncDisposable
         // with the combat handler - so nothing mutates the skill list while combat is enumerating it.
         await this._player.DrainPendingBotActionsAsync().ConfigureAwait(false);
 
-        if (await this.HandleDeathAsync().ConfigureAwait(false))
+        if (this.HandleDeath())
         {
             return;
         }
@@ -182,10 +190,7 @@ public sealed class OfflinePlayerMuHelper : AsyncDisposable
 
         if (!await this._zenHandler.DeductZenAsync().ConfigureAwait(false))
         {
-            if (this._player.Account?.LoginName is { } loginName)
-            {
-                await this._player.GameContext.OfflinePlayerManager.StopAsync(loginName).ConfigureAwait(false);
-            }
+            this._stopSession = true;
 
             return;
         }
@@ -221,7 +226,7 @@ public sealed class OfflinePlayerMuHelper : AsyncDisposable
         await this._combatHandler.PerformAttackAsync().ConfigureAwait(false);
     }
 
-    private async ValueTask<bool> HandleDeathAsync()
+    private bool HandleDeath()
     {
         if (this._isDead)
         {
@@ -248,7 +253,7 @@ public sealed class OfflinePlayerMuHelper : AsyncDisposable
             if (this._player.Account?.LoginName is { } loginName)
             {
                 this._player.Logger.LogInformation("Offline player died and successfully respawned. Stopping session for {0}.", loginName);
-                await this._player.GameContext.OfflinePlayerManager.StopAsync(loginName).ConfigureAwait(false);
+                this._stopSession = true;
             }
 
             return true;

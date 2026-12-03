@@ -8,8 +8,20 @@
 }
 
 <Breadcrumb Caption="@this.Model.GetName()" />
-<h1>@Resources.Edit @this.ModelType.GetTypeCaption()</h1>
-@((MarkupString)(this.DownloadMarkup ?? string.Empty))
+<div class="edit-heading">
+    <h1>@(this.Model is MUnique.OpenMU.DataModel.Configuration.GameConfiguration
+        ? Resources.GameConfiguration
+        : $"{Resources.Edit} {this.ModelType.GetTypeCaption()}")</h1>
+    @((MarkupString)(this.DownloadMarkup ?? string.Empty))
+</div>
+@if (this.Model is MUnique.OpenMU.DataModel.Configuration.GameConfiguration)
+{
+    <nav class="editor-links" aria-label="@Resources.GameConfiguration">
+        <a href="edit-item-drops"><span class="oi oi-box" aria-hidden="true"></span>@Resources.ItemDrops</a>
+        <a href="plugins"><span class="oi oi-puzzle-piece" aria-hidden="true"></span>@Resources.Plugins</a>
+        <a href="@($"edit-config-grid/{typeof(MUnique.OpenMU.DataModel.Configuration.MonsterDefinition).FullName}/")"><span class="oi oi-list" aria-hidden="true"></span>@Resources.Monsters</a>
+    </nav>
+}
 @((MarkupString)(this.EditorsMarkup ?? string.Empty))
 
 <CascadingValue TValue="IContext" Value="@this.PersistenceContext" IsFixed="@this.IsOwningContext">

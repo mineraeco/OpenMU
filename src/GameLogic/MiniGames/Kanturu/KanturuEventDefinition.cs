@@ -37,6 +37,15 @@ public class KanturuEventDefinition
 
     private const short PersonaNumber = 358;
 
+    /// <summary>Gets or sets the physical door of the open refinery in the Nightmare arena.</summary>
+    public KanturuTerrainArea RefineryDoor { get; set; } = new() { StartX = 76, EndX = 80, StartY = 145, EndY = 147 };
+
+    /// <summary>Gets or sets the arrival tile on the walkway near Elpis.</summary>
+    public byte RefineryArrivalX { get; set; } = 78;
+
+    /// <summary>Gets or sets the arrival row on the walkway near Elpis.</summary>
+    public byte RefineryArrivalY { get; set; } = 174;
+
     /// <summary>
     /// Gets or sets the number of the spawn wave which is started when the battle begins, so
     /// that Maya rises from the depths.
@@ -111,9 +120,7 @@ public class KanturuEventDefinition
     public TimeSpan VictoryCinematicDuration { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Gets or sets the areas whose <see cref="MUnique.OpenMU.DataModel.Configuration.TerrainAttributeType.NoGround"/>
-    /// attribute is removed when the Nightmare boss has been defeated, so that the players can
-    /// walk to the Elphis area.
+    /// Gets or sets the areas where victory clears the blocked flag if this map has no open terrain variant.
     /// </summary>
     public IList<KanturuTerrainArea> BarrierAreas { get; set; } = new List<KanturuTerrainArea>();
 

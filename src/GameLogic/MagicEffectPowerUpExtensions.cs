@@ -58,6 +58,23 @@ public static class MagicEffectPowerUpExtensions
             skillEntry.PowerUpChancePvp = new CombinedElement(skillEntry.PowerUpChancePvp, new ConstantElement(bonusChance));
         }
 
+        if (skill.Number is 403 or 404)
+        {
+            var strengthener = skill.Number == 403 ? skillEntry : player.SkillList!.GetSkill(403);
+            if (strengthener is not null)
+            {
+                skillEntry.PowerUps =
+                [
+                    .. result,
+                    (Stats.SoulBarrierManaTollPerHit, new AttributeRelationshipElement(
+                        [player.Attributes!.GetOrCreateAttribute(Stats.MaximumMana)],
+                        new ConstantElement(strengthener.Level * 0.001f),
+                        InputOperator.Multiply)),
+                ];
+                skillEntry.PowerUpsPvp = skillEntry.PowerUps;
+            }
+        }
+
         void AddSkillPowersToResult(ICollection<PowerUpDefinition> powerUps, ref (AttributeDefinition Target, IElement BuffPowerUp)[] result)
         {
             if (powerUps.Count() == 0)

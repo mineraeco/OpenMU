@@ -1,0 +1,32 @@
+#!/usr/bin/python3
+"""Install a live Stripe key pair from a terminal and reload the marketplace."""
+import getpass
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+def main():
+    if os.geteuid() != 0 or not os.isatty(0):
+        raise SystemExit("Execute com sudo em um terminal interativo na VM.")
+    root = Path("/etc/mekkamu/stripe")
+    key = getpass.getpass("Chave restrita de produção da Stripe (rk_live_…): ").strip()
+    secret = getpass.getpass("Segredo de assinatura do destino (whsec_…): ").strip()
+    if not re.fullmatch(r"rk_live_[A-Za-z0-9_]{12,}", key) or not re.fullmatch(r"whsec_[A-Za-z0-9_]{12,}", secret):
+        raise SystemExit("Formato inválido. Confira os dois valores no painel Stripe.")
+    if not (root / "vip-database-url").is_file():
+        raise SystemExit("Conexão de entrega de VIP ausente.")
+    with tempfile.NamedTemporaryFile(mode="w", dir=root, delete=False) as output:
+        json.dump({"apiKey": key, "webhookSecret": secret}, output)
+        output.flush()
+        os.fsync(output.fileno())
+        os.fchown(output.fileno(), 0, (root / "vip-database-url").stat().st_gid)
+        os.fchmod(output.fileno(), 0o440)
+    os.replace(output.name, root / "credentials.json")
+    subprocess.run(["docker", "compose", "restart", "marketplace"], cwd="/srv/openmu/publish/deploy", check=True)
+    print("Credenciais instaladas. O marketplace foi reiniciado.")
+
+if __name__ == "__main__":
+    main()

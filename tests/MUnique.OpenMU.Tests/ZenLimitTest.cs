@@ -5,8 +5,10 @@
 namespace MUnique.OpenMU.Tests;
 
 using MUnique.OpenMU.GameLogic;
+using MUnique.OpenMU.GameLogic.PlayerActions.Chat;
 using MUnique.OpenMU.GameLogic.PlayerActions.Trade;
 using MUnique.OpenMU.GameLogic.PlayerShopCurrencies;
+using MUnique.OpenMU.GameLogic.PlugIns.ChatCommands;
 using MUnique.OpenMU.GameLogic.Views.Trade;
 
 /// <summary>
@@ -16,6 +18,32 @@ using MUnique.OpenMU.GameLogic.Views.Trade;
 internal class ZenLimitTest
 {
     private const int Almost = int.MaxValue - 1_000;
+
+    /// <summary>
+    /// Tests the player chat path and the operator switch with a non-default inventory limit.
+    /// </summary>
+    [Test]
+    public async ValueTask ZenCommandFillsInventoryOnlyWhileEnabledAsync()
+    {
+        var gameContext = GameContextTestHelper.CreateGameContext();
+        var player = await PlayerTestHelper.CreatePlayerAsync(gameContext).ConfigureAwait(false);
+        var manager = gameContext.PlugInManager;
+        var chat = new ChatMessageAction();
+        player.GameContext.Configuration.MaximumInventoryMoney = 50_000;
+        player.Money = 10;
+
+        manager.ActivatePlugIn<ZenChatCommandPlugIn>();
+        await chat.ChatMessageAsync(player, player.Name, "/zen", false).ConfigureAwait(false);
+        Assert.That(player.Money, Is.EqualTo(50_000));
+
+        await chat.ChatMessageAsync(player, player.Name, "/zen", false).ConfigureAwait(false);
+        Assert.That(player.Money, Is.EqualTo(50_000));
+
+        manager.DeactivatePlugIn<ZenChatCommandPlugIn>();
+        player.Money = 10;
+        await chat.ChatMessageAsync(player, player.Name, "/zen", false).ConfigureAwait(false);
+        Assert.That(player.Money, Is.EqualTo(10));
+    }
 
     /// <summary>
     /// Tests that a trade is cancelled, and nobody loses or gains zen, when one side would exceed the limit.

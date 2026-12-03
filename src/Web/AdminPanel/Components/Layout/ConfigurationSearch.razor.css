@@ -1,7 +1,7 @@
 .configuration-search {
     position: relative;
     width: min(100%, 48rem);
-    min-width: 16rem;
+    min-width: 0;
     z-index: 90;
 }
 
@@ -58,3 +58,4 @@
         max-height: min(56vh, 22rem);
     }
 }
+.configuration-search:not(:focus-within) .configuration-search__results { display: none; }

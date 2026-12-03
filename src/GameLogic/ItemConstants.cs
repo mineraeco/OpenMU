@@ -10,6 +10,11 @@ namespace MUnique.OpenMU.GameLogic;
 public class ItemConstants
 {
     /// <summary>
+    /// Gets the legacy event box whose item level identifies the reward variant.
+    /// </summary>
+    public static ItemIdentifier BoxOfLuck => new(11, 14);
+
+    /// <summary>
     /// Gets the identifier for the summon orb.
     /// </summary>
     public static ItemIdentifier SummonOrb => new(11, 12);

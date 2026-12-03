@@ -113,6 +113,46 @@ public class WaitingItemsTest
     }
 
     /// <summary>
+    /// A legacy pair of wings which no longer allows the character's class keeps its identity on login.
+    /// </summary>
+    /// <param name="full">Whether every inventory square is occupied.</param>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async ValueTask DisqualifiedWingsAreRecoveredOnLoginAsync(bool full)
+    {
+        var game = GameContextTestHelper.CreateGameContext();
+        var player = await PlayerTestHelper.CreatePlayerAsync(game).ConfigureAwait(false);
+        var character = PlayerTestHelper.CreateCharacter(game);
+        var wings = CreateItem(5, 3, InventoryConstants.WingsSlot);
+        var definition = new Mock<ItemDefinition>();
+        definition.SetupAllProperties();
+        definition.Setup(d => d.QualifiedCharacters).Returns(new List<CharacterClass>());
+        definition.Object.Width = 5;
+        definition.Object.Height = 3;
+        wings.Definition = definition.Object;
+        Mock.Get(character).Setup(c => c.WaitingItems).Returns(new List<WaitingItem>());
+        character.Inventory!.Items.Add(wings);
+        if (full)
+        {
+            foreach (var slot in Enumerable.Range(FirstInventorySlot, InventoryCells))
+            {
+                character.Inventory.Items.Add(CreateItem(1, 1, (byte)slot));
+            }
+        }
+
+        await PlayerTestHelper.EnterWorldAsync(player, character).ConfigureAwait(false);
+        Assert.That(player.Inventory!.GetItem(InventoryConstants.WingsSlot), Is.Null);
+        if (full)
+        {
+            Assert.That(character.WaitingItems.Single().Item, Is.SameAs(wings));
+        }
+        else
+        {
+            Assert.That(player.Inventory.GetItem(FirstInventorySlot), Is.SameAs(wings));
+        }
+    }
+
+    /// <summary>
     /// Tests that an inventory item which finds no place stays in the inventory of the character when putting it
     /// aside fails, so it isn't lost when the character is saved.
     /// </summary>

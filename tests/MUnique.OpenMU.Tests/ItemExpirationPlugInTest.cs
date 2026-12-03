@@ -25,6 +25,33 @@ public class ItemExpirationPlugInTest
 {
     private const float PetHealth = 50;
 
+    /// <summary>A rental delivered without option links still applies its guaranteed bonus exactly once.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task GuaranteedRentalOptionAppliesOnceAsync(bool hasOptionLink)
+    {
+        var player = await CreatePlayerAsync().ConfigureAwait(false);
+        var original = player.Attributes![Stats.BonusExperienceRate];
+        await EquipPetAsync(player, DateTime.UtcNow.AddDays(1), hasOptionLink).ConfigureAwait(false);
+        Assert.That(player.Attributes[Stats.BonusExperienceRate], Is.EqualTo(original + 0.3f).Within(0.0001f));
+    }
+
+    /// <summary>Rental pets keep their durability in combat and leave the equipment slot on expiry.</summary>
+    [Test]
+    public async Task RentalPetLastsUntilExpiryAsync()
+    {
+        var player = await CreatePlayerAsync().ConfigureAwait(false);
+        var pet = await EquipPetAsync(player, DateTime.UtcNow.AddDays(1)).ConfigureAwait(false);
+        var durability = pet.Durability;
+        await player.DecreaseItemDurabilityAsync(pet, 99).ConfigureAwait(false);
+        Assert.That(pet.Durability, Is.EqualTo(durability));
+
+        pet.ExpiresAt = DateTime.UtcNow.AddSeconds(-1);
+        var plugin = new ItemExpirationPlugIn { Configuration = new ItemExpirationConfiguration { RemoveExpiredItems = true } };
+        await plugin.ExecuteTaskAsync((GameContext)player.GameContext).ConfigureAwait(false);
+        Assert.That(player.Inventory!.GetItem(InventoryConstants.PetSlot), Is.Null);
+    }
+
     /// <summary>
     /// Tests that an equipped item which expired loses its effect and stays equipped, and that the player
     /// is told and the client gets the item again, once.
@@ -145,11 +172,11 @@ public class ItemExpirationPlugInTest
         return player;
     }
 
-    private static async ValueTask<Item> EquipPetAsync(Player player, DateTime expiresAt)
+    private static async ValueTask<Item> EquipPetAsync(Player player, DateTime expiresAt, bool? guaranteedOptionLinked = null)
     {
         var slot = new BasicModel.ItemSlotType();
         slot.ItemSlots.Add(InventoryConstants.PetSlot);
-        var definition = new BasicModel.ItemDefinition { Name = "Rented pet", Durability = 255, ItemSlot = slot, Width = 1, Height = 1 };
+        var definition = new BasicModel.ItemDefinition { Name = "Rented pet", Group = 13, Durability = 255, ItemSlot = slot, Width = 1, Height = 1 };
         definition.BasePowerUpAttributes.Add(new BasicModel.ItemBasePowerUpDefinition
         {
             TargetAttribute = Stats.MaximumHealth,
@@ -161,6 +188,25 @@ public class ItemExpirationPlugInTest
         pet.Definition = definition;
         pet.Durability = definition.Durability;
         pet.ExpiresAt = expiresAt;
+        if (guaranteedOptionLinked is { } linked)
+        {
+            var group = new BasicModel.ItemOptionDefinition { AddsRandomly = true, AddChance = 1, MaximumOptionsPerItem = 1 };
+            var option = new BasicModel.IncreasableItemOption
+            {
+                PowerUpDefinition = new BasicModel.PowerUpDefinition
+                {
+                    TargetAttribute = Stats.BonusExperienceRate,
+                    Boost = new BasicModel.PowerUpDefinitionValue { ConstantValue = { Value = 0.3f, AggregateType = AggregateType.AddRaw } },
+                },
+            };
+            group.PossibleOptions.Add(option);
+            definition.PossibleItemOptions.Add(group);
+            if (linked)
+            {
+                pet.ItemOptions.Add(new BasicModel.ItemOptionLink { ItemOption = option });
+            }
+        }
+
         await player.Inventory!.AddItemAsync(InventoryConstants.PetSlot, pet).ConfigureAwait(false);
         return pet;
     }

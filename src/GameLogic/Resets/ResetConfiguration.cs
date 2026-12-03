@@ -105,6 +105,25 @@ public class ResetConfiguration
     [Display(ResourceType = typeof(PlugInResources), Name = nameof(PlugInResources.ResetConfiguration_LogOut_Name))]
     public bool LogOut { get; set; } = true;
 
+    /// <summary>Gets or sets account tiers, including tier zero for free accounts.</summary>
+    [MemberOfAggregate]
+    public ICollection<VipResetTier> VipTiers { get; set; } = [];
+
+    /// <summary>Gets or sets the WCoin C earned on a character reset.</summary>
+    public int CoinsPerReset { get; set; }
+
+    /// <summary>Gets or sets the maximum WCoin C earned across an account per reward day.</summary>
+    public int DailyCoinLimit { get; set; }
+
+    /// <summary>Gets or sets the time zone used to determine the reward day.</summary>
+    public string RewardTimeZone { get; set; } = "UTC";
+
+    /// <summary>Finds the configured benefits for the account tier.</summary>
+    /// <param name="tier">The account VIP attribute value.</param>
+    /// <returns>The matching benefits or the free tier for an unrecognized value.</returns>
+    public VipResetTier? TierFor(int tier) =>
+        this.VipTiers.FirstOrDefault(value => value.Tier == tier) ?? this.VipTiers.FirstOrDefault(value => value.Tier == 0);
+
     /// <summary>
     /// Tier definition for the points which are granted when resetting.
     /// </summary>

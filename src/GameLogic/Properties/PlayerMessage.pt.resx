@@ -1040,7 +1040,7 @@ Extensões de inventário: {18}</value>
     <value>Seu baú foi expandido.</value>
   </data>
   <data name="CashShopInventoryExtended" xml:space="preserve">
-    <value>Seu inventário foi expandido. Selecione seu personagem novamente para usar o novo espaço.</value>
+    <value>Seu inventário foi expandido.</value>
   </data>
   <data name="CashShopCharacterClassUnlocked" xml:space="preserve">
     <value>Agora você pode criar um personagem da classe {0}.</value>
@@ -1248,5 +1248,16 @@ Extensões de inventário: {18}</value>
   </data>
   <data name="TradeZenLimitReachedByPartner" xml:space="preserve">
     <value>Troca cancelada: {0} não pode receber tanto Zen, passaria do limite de Zen.</value>
+  </data>
+  <data name="StatsResetRequiresGold" xml:space="preserve"><value>É preciso ter o plano Gold para redistribuir atributos.</value></data>
+  <data name="MasterResetRequiresVip" xml:space="preserve"><value>É preciso ter um VIP ativo para redistribuir os pontos Master.</value></data>
+  <data name="EventBoxHeartOfLove" xml:space="preserve">
+    <value>Coração do Amor</value>
+  </data>
+  <data name="EventBoxSilverMedal" xml:space="preserve">
+    <value>Medalha de Prata</value>
+  </data>
+  <data name="EventBoxGoldMedal" xml:space="preserve">
+    <value>Medalha de Ouro</value>
   </data>
 </root>

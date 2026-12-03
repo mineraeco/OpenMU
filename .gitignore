@@ -331,3 +331,8 @@ data-protection-keys/
 
 # The archive of the network observation, when the server is started from the repository.
 captures/
+
+# Private MekkaMU operator records and machine-specific previews or test data.
+/mekkamu-memo/
+/.impeccable/live/
+/deploy/browser-local/quest-test-points.sql

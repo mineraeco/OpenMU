@@ -2946,7 +2946,7 @@ internal sealed class BotNavigator : AsyncDisposable
     /// <summary>
     /// Gets the gate through which the bot may legally warp to the given map, exactly like a player
     /// using the in-game warp window: the map must have an entry in the server's warp list whose level
-    /// requirement (class-reduced, see <see cref="CharacterExtensions.GetEffectiveMoveLevelRequirement"/>)
+    /// requirement (see <see cref="WarpInfoExtensions.GetLevelRequirementFor"/>)
     /// is met by the bot's PLAIN character level, and whose own requirements (e.g. a minimum master level,
     /// see <see cref="WarpInfo.Requirements"/>) the bot fulfills. The reset-aware effective level intentionally
     /// plays no role here - a freshly reset veteran cannot warp to high maps either, no matter its strength.
@@ -3021,7 +3021,7 @@ internal sealed class BotNavigator : AsyncDisposable
     }
 
     private int GetEffectiveLevelRequirement(WarpInfo warp)
-        => this._player.SelectedCharacter?.GetEffectiveMoveLevelRequirement(warp.LevelRequirement) ?? warp.LevelRequirement;
+        => warp.GetLevelRequirementFor(this._player);
 
     /// <summary>
     /// Whether the bot can pay the warp's fare. A bot travels on the same terms as a player - it pays

@@ -133,6 +133,35 @@ public class CashShopCatalogPageTests
     }
 
     /// <summary>
+    /// Bulk removal uses the selected packages, including items hidden by a search, and waits for Save.
+    /// </summary>
+    [Test]
+    public void DeleteSelectedPackagesAndSave()
+    {
+        this._context.JSInterop.Setup<bool>("window.confirm", _ => true).SetResult(true);
+        var configuration = this._gameConfiguration.CashShopConfiguration!;
+        var removed = configuration.Packages.ToArray();
+        configuration.Packages.Add(CreatePackage(30, "Keep this package", isForSale: true, new ItemDefinition(), TimeSpan.Zero));
+        var cut = this._context.Render<CashShopCatalog>();
+        cut.WaitForElement("input[aria-label='Select package 10']").Change(true);
+
+        cut.Find("#packageSearch").Input("Pet for a day");
+        cut.WaitForElement("input[aria-label='Select package 20']").Change(true);
+        cut.Find("#deleteSelectedPackages").Click();
+        cut.WaitForAssertion(() => Assert.That(configuration.Packages.Select(p => p.PackageSequence), Is.EqualTo(new[] { 30 })));
+
+        foreach (var package in removed)
+        {
+            this._persistenceContext.Verify(c => c.DeleteAsync(package), Times.Once);
+            this._persistenceContext.Verify(c => c.DeleteAsync(package.Products.Single()), Times.Once);
+        }
+
+        this._persistenceContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        cut.Find("form").Submit();
+        this._persistenceContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
     /// The check finds the problems of a package, and decides whether it can be sold.
     /// </summary>
     [Test]

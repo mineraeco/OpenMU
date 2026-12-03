@@ -1,0 +1,6 @@
+.edit-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.9rem; }
+.edit-heading h1, .edit-heading ::deep p { margin: 0; }
+.edit-heading ::deep a { font-size: 0.875rem; }
+.editor-links { display: flex; gap: 0.5rem 1.25rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.editor-links a { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.9rem; font-weight: 550; text-underline-offset: 0.2em; }
+.editor-links .oi { font-size: 0.8em; }

@@ -1921,4 +1921,16 @@
   <data name="InventoryUsedItemIdentifier_ExclusiveGroup_Description" xml:space="preserve">
     <value>同一互斥组中同时只能使用一个物品，例如鹰雕像或山羊雕像。为 0 时，只排除同一定义的其他物品。</value>
   </data>
+  <data name="ZenChatCommandPlugIn_Name" xml:space="preserve">
+    <value>金币上限（测试）</value>
+  </data>
+  <data name="ZenChatCommandPlugIn_Description" xml:space="preserve">
+    <value>将当前角色背包中的金币设为配置的上限。</value>
+  </data>
+  <data name="ResetMasterSkillsChatCommandPlugIn_Name" xml:space="preserve">
+    <value>重置大师技能</value>
+  </data>
+  <data name="ResetMasterSkillsChatCommandPlugIn_Description" xml:space="preserve">
+    <value>返还大师技能树中已分配的所有点数。</value>
+  </data>
 </root>

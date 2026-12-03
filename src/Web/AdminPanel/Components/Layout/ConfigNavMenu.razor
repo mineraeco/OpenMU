@@ -4,9 +4,9 @@
 @using MUnique.OpenMU.Web.AdminPanel.Properties
 
 <li class="nav-item px-3 dropdown@(this._expandGameConfig ? " expanded" : "")">
-    <a class="nav-link dropdown-toggle" href="" role="button" aria-haspopup="true" aria-expanded="@(this._expandGameConfig)" @onclick="ToggleGameConfig" @onclick:preventDefault="true">
+    <button type="button" class="nav-link dropdown-toggle" aria-expanded="@(this._expandGameConfig ? "true" : "false")" @onclick="ToggleGameConfig">
         <span class="oi oi-cog" aria-hidden="true"></span> @Resources.GameConfiguration
-    </a>
+    </button>
     <div class="dropdown-menu@(this._expandGameConfig ? " show" : "")">
         <NavLink class="dropdown-item" href="@($"edit-config/{typeof(SystemConfiguration).FullName}/")" @onclick="() => NavigationHistory.Clear()">@Resources.System</NavLink>
         <NavLink class="dropdown-item" href="@($"edit-config-grid/{typeof(GameClientDefinition).FullName}/")" @onclick="() => NavigationHistory.Clear()">@Resources.GameClients</NavLink>

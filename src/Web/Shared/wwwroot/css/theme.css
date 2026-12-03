@@ -56,34 +56,6 @@ body {
   color: inherit;
 }
 
-[data-bs-theme=dark] .sidebar .nav-link {
-  color: var(--omu-nav-link);
-}
-
-[data-bs-theme=dark] .sidebar > nav > div > ul > li.dropdown > div {
-  background-color: var(--omu-surface);
-  color: var(--omu-text);
-  border-color: var(--omu-border);
-}
-
-[data-bs-theme=dark] .sidebar > nav > div > ul > li.dropdown > div > a {
-  color: var(--omu-text);
-}
-
-[data-bs-theme=dark] .sidebar > nav > div > ul > li.dropdown > div > a:hover, [data-bs-theme=dark] .sidebar > nav > div > ul > li.dropdown > div > a:focus {
-  background-color: var(--omu-surface-hover);
-  color: var(--omu-text);
-}
-
-[data-bs-theme=dark] .sidebar > nav > div > ul > li.dropdown > div > a.active {
-  background-color: var(--omu-surface-hover);
-  color: var(--omu-text);
-}
-
-[data-bs-theme=dark] .sidebar > nav > div > ul > li.dropdown > div hr {
-  border-color: var(--omu-border);
-}
-
 [data-bs-theme=dark] #blazor-error-ui {
   background: var(--omu-error-bg);
   color: var(--omu-error-text);

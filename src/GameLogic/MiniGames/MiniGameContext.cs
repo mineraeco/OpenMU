@@ -457,6 +457,12 @@ public class MiniGameContext : AsyncDisposable, IEventStateProvider
         await this._players.ForEachAsync(playerAction).ConfigureAwait(false);
     }
 
+    /// <summary>Closes registration before the countdown to the start of play.</summary>
+    protected virtual async ValueTask CloseEntranceAsync()
+    {
+        await this._players.SetStateAsync(MiniGameState.Closed).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Will be called when the game has been started.
     /// </summary>
@@ -830,11 +836,6 @@ public class MiniGameContext : AsyncDisposable, IEventStateProvider
         {
             await this.DisposeAsync().ConfigureAwait(false);
         }
-    }
-
-    private async ValueTask CloseEntranceAsync()
-    {
-        await this._players.SetStateAsync(MiniGameState.Closed).ConfigureAwait(false);
     }
 
     private async ValueTask StartAsync()

@@ -679,4 +679,10 @@ Nível: {2} - {3}</value>
   <data name="ItemEdit_CannotBeTimeLimited" xml:space="preserve">
     <value>Este item não pode ter tempo limitado: apenas um item que é equipado, não é consumido e pode ser descartado ou vendido a um NPC após expirar.</value>
   </data>
+  <data name="FilterFields" xml:space="preserve"><value>Filtrar campos</value></data>
+  <data name="ProgressionSettings" xml:space="preserve"><value>Experiência e níveis</value></data>
+  <data name="EconomySettings" xml:space="preserve"><value>Drops e Zen</value></data>
+  <data name="WorldSettings" xml:space="preserve"><value>Regras do servidor</value></data>
+  <data name="ExperienceFormulas" xml:space="preserve"><value>Fórmulas de experiência</value></data>
+  <data name="ConfigurationCollections" xml:space="preserve"><value>Cadastros do jogo</value></data>
 </root>

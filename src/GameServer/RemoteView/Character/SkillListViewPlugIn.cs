@@ -9,6 +9,7 @@ using MUnique.OpenMU.DataModel.Configuration;
 using MUnique.OpenMU.DataModel.Entities;
 using MUnique.OpenMU.GameLogic;
 using MUnique.OpenMU.GameLogic.Views.Character;
+using MUnique.OpenMU.GameServer.RemoteView.MuHelper;
 using MUnique.OpenMU.Network;
 using MUnique.OpenMU.Network.Packets.ServerToClient;
 using MUnique.OpenMU.Network.PlugIns;
@@ -84,6 +85,7 @@ public class SkillListViewPlugIn : ISkillListViewPlugIn
         var skillIndex = this.SkillList.IndexOf(skill);
         if (skillIndex >= 0)
         {
+            this.CleanHelperSkills(number => number != skill.Number);
             await this._player.Connection.SendSkillRemovedAsync((byte)skillIndex, (ushort)skill.Number).ConfigureAwait(false);
             this.SkillList[skillIndex] = null;
         }
@@ -99,6 +101,7 @@ public class SkillListViewPlugIn : ISkillListViewPlugIn
         }
 
         this.BuildSkillList();
+        this.CleanHelperSkills(number => this.SkillList.Any(skill => skill?.Number == number));
 
         int Write()
         {
@@ -184,6 +187,21 @@ public class SkillListViewPlugIn : ISkillListViewPlugIn
 
         this.SkillList.Add(skill);
         return (byte)(this.SkillList.Count - 1);
+    }
+
+    private void CleanHelperSkills(Func<ushort, bool> available)
+    {
+        if (this._player.SelectedCharacter is not { MuHelperConfiguration: { } saved } character)
+        {
+            return;
+        }
+
+        var updated = saved.ToArray();
+        if (MuHelperSettingsSerializer.ClearUnavailableSkills(updated, available))
+        {
+            character.MuHelperConfiguration = updated;
+            this._player.MuHelperSettings = MuHelperSettingsSerializer.TryDeserialize(updated);
+        }
     }
 
     private struct SkillEqualityComparer : IEqualityComparer<SkillEntry>

@@ -655,4 +655,10 @@
   <data name="ItemEdit_CannotBeTimeLimited" xml:space="preserve">
     <value>此物品不能限时：只有可装备、不会被消耗、且过期后可丢弃或出售给 NPC 的物品才能限时。</value>
   </data>
+  <data name="FilterFields" xml:space="preserve"><value>筛选字段</value></data>
+  <data name="ProgressionSettings" xml:space="preserve"><value>经验与等级</value></data>
+  <data name="EconomySettings" xml:space="preserve"><value>掉落与金币</value></data>
+  <data name="WorldSettings" xml:space="preserve"><value>世界设置</value></data>
+  <data name="ExperienceFormulas" xml:space="preserve"><value>经验公式</value></data>
+  <data name="ConfigurationCollections" xml:space="preserve"><value>配置数据</value></data>
 </root>

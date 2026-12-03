@@ -19,6 +19,7 @@ using MUnique.OpenMU.GameLogic.PlayerActions;
 using MUnique.OpenMU.GameLogic.PlayerActions.MiniGames;
 using MUnique.OpenMU.GameLogic.PlugIns.PeriodicTasks;
 using MUnique.OpenMU.GameLogic.Views.World;
+using MUnique.OpenMU.Pathfinding;
 using MonsterAttribute = MUnique.OpenMU.Persistence.BasicModel.MonsterAttribute;
 using MonsterDefinition = MUnique.OpenMU.Persistence.BasicModel.MonsterDefinition;
 
@@ -96,7 +97,7 @@ public class KanturuPhaseRunnerTests
                 VictoryCinematicDuration = TimeSpan.Zero,
                 Phases = [phase],
             },
-            TowerOpenDuration = TimeSpan.Zero,
+            TowerOpenDuration = TimeSpan.FromSeconds(1),
         };
         var mapDefinition = this._map.Definition;
         mapDefinition.ExitGates.Add(new Persistence.BasicModel.ExitGate { Map = mapDefinition, IsSpawnGate = true, X1 = 99, X2 = 99, Y1 = 100, Y2 = 100 });
@@ -182,6 +183,13 @@ public class KanturuPhaseRunnerTests
             Assert.That(nightmare.Observers, Does.Contain(player), "The ordinary hit must pass the real AOI check.");
             Assert.That(game.CurrentKanturuDetailState, Is.EqualTo(phase.DetailState));
             Assert.That(player.IsAlive, Is.True);
+            player.Attributes[Stats.CurrentHealth] = player.MaximumHealth;
+            var fightingPosition = player.Position;
+            var doorway = new Point(78, 145);
+            await player.MoveAsync(doorway).ConfigureAwait(false);
+            await game.EnterRefineryDoorAsync(player).ConfigureAwait(false);
+            Assert.That(player.Position, Is.EqualTo(doorway), "The active fight must seal the refinery.");
+            await player.MoveAsync(fightingPosition).ConfigureAwait(false);
             Assert.That(player.IsAtSafezone() || nightmare.IsAtSafezone(), Is.False);
             Assert.That(player.Attributes[Stats.AttackRatePvm], Is.GreaterThanOrEqualTo(1));
             Assert.That(nightmare.GetDefenseRatePvm(), Is.Zero);
@@ -196,6 +204,14 @@ public class KanturuPhaseRunnerTests
             Assert.That(releaseSpawn.Task.IsCompleted, Is.False, "Tower must open while BeginPhaseAsync is still suspended.");
             Assert.That(game.CurrentKanturuState, Is.EqualTo(KanturuState.Tower));
 
+            Assert.That(game.GetEntrySpawnPosition(player), Is.EqualTo(game.TowerEntryPoint));
+            await game.EnterRefineryDoorAsync(player).ConfigureAwait(false);
+            Assert.That(player.Position, Is.EqualTo(fightingPosition), "Only players at the doorway are transported.");
+            await player.MoveAsync(doorway).ConfigureAwait(false);
+            await game.EnterRefineryDoorAsync(player).ConfigureAwait(false);
+            Assert.That(player.Position, Is.EqualTo(game.TowerEntryPoint),
+                $"The doorway must transport winners to the refinery. State {game.CurrentKanturuState}/{game.CurrentKanturuDetailState}, "
+                + $"alive {player.IsAlive}, same map {player.CurrentMap == game.Map}, arrival walkable {game.Map.Terrain.WalkMap[game.TowerEntryPoint.X, game.TowerEntryPoint.Y]}.");
             releaseSpawn.TrySetResult();
             // Notify is emitted only after the Nightmare runner returns. No timing sleep is
             // needed to know that its late Battle publication has had a chance to run.
@@ -302,7 +318,7 @@ public class KanturuPhaseRunnerTests
         var cleared = false;
         var playerCalls = 0;
         var runner = new KanturuTransitionRunner(
-            (state, detail) =>
+            (state, detail, _) =>
             {
                 shownState = state;
                 shownDetail = detail;

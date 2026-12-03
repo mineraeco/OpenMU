@@ -1084,4 +1084,6 @@
   <data name="DevilSquareRewardTiersUpdatePlugIn_Description" xml:space="preserve">
     <value>Konfiguriert die Belohnungen des Devil Square in Stufen, sodass jeder platzierte Spieler eine Belohnung erhält statt nur die Ränge 1 bis 4: bis zu sechs Spieler nach Rang, bei mehr Spielern nach Rang-Prozentsatz. Die Beträge der Ränge 1 bis 4 bleiben als Beträge der Stufen 1 bis 4 erhalten.</value>
   </data>
+  <data name="SecondWingClasses_Name" xml:space="preserve"><value>Klassenwechsel für die zweiten Flügel</value></data>
+  <data name="SecondWingClasses_Description" xml:space="preserve"><value>Die zweiten Flügel von Magiern, Rittern, Elfen und Beschwörern setzen den ersten Klassenwechsel voraus.</value></data>
 </root>

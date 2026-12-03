@@ -17,7 +17,7 @@ using MUnique.OpenMU.Pathfinding;
 /// </remarks>
 internal sealed class KanturuTransitionRunner : IKanturuPhaseRunner
 {
-    private readonly Func<KanturuState, byte, ValueTask> _showStateAsync;
+    private readonly Func<KanturuState, byte, TimeSpan?, ValueTask> _showStateAsync;
     private readonly Func<Func<Player, Task>, ValueTask> _forEachPlayerAsync;
     private readonly Action _clearPhase;
 
@@ -28,7 +28,7 @@ internal sealed class KanturuTransitionRunner : IKanturuPhaseRunner
     /// <param name="forEachPlayerAsync">Executes an action for each player.</param>
     /// <param name="clearPhase">Clears the current phase of the kill tracker.</param>
     public KanturuTransitionRunner(
-        Func<KanturuState, byte, ValueTask> showStateAsync,
+        Func<KanturuState, byte, TimeSpan?, ValueTask> showStateAsync,
         Func<Func<Player, Task>, ValueTask> forEachPlayerAsync,
         Action clearPhase)
     {
@@ -46,7 +46,7 @@ internal sealed class KanturuTransitionRunner : IKanturuPhaseRunner
         var transition = phase.Transition ?? new KanturuTransitionDefinition();
         this._clearPhase();
 
-        await this._showStateAsync(phase.State, phase.DetailState).ConfigureAwait(false);
+        await this._showStateAsync(phase.State, phase.DetailState, transition.CinematicDuration + transition.WarpAnimationDelay).ConfigureAwait(false);
 
         // The cinematic is never skipped in the middle (a game master skip waits for it),
         // but it still observes the game end, so a torn-down game doesn't linger in it.

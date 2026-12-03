@@ -23,6 +23,24 @@ using MUnique.OpenMU.PlugIns;
 [TestFixture]
 public class ExperienceRateSplitTest
 {
+    /// <summary>Pet bonuses multiply the active event rate for normal and master experience.</summary>
+    [TestCase(100, false)]
+    [TestCase(200, false)]
+    [TestCase(100, true)]
+    [TestCase(200, true)]
+    public async ValueTask PandaMultipliesHappyHourAsync(int rate, bool master)
+    {
+        var context = this.CreateGameServerContext(rate, rate, 3, 200);
+        var player = await this.CreatePlayerAsync(context, level: (short)(master ? 3 : 2), totalLevel: 2, isMasterClass: master).ConfigureAwait(false);
+        var monster = CreateKilledObject(level: 5).Object;
+        var baseline = await player.CalculateExpAfterKillAsync(monster).ConfigureAwait(false);
+        player.Attributes!.AddElement(new SimpleElement(1.5f, AggregateType.Multiplicate), master ? Stats.MasterExperienceRate : Stats.ExperienceRate);
+        player.Attributes.AddElement(new SimpleElement(0.5f, AggregateType.AddRaw), Stats.BonusExperienceRate);
+        var boosted = await player.CalculateExpAfterKillAsync(monster).ConfigureAwait(false);
+        Assert.That(baseline, Is.GreaterThan(0));
+        Assert.That(boosted, Is.EqualTo(baseline * 2.25).Within(2));
+    }
+
     /// <summary>
     /// Verifies that master classes receive master experience at the global master rate,
     /// while non-master classes receive normal experience.

@@ -1,13 +1,15 @@
 <div class="card mb-3">
-    <div class="card-header d-flex align-items-center collapsible-section__header" role="button"
-         aria-expanded="@this._isExpanded" @onclick="this.Toggle">
-        <span class="oi @(this._isExpanded ? "oi-chevron-bottom" : "oi-chevron-right") me-2" aria-hidden="true"></span>
-        <h5 class="mb-0 flex-grow-1">@this.Title</h5>
-        @if (this.Badge is not null)
-        {
-            <span class="badge bg-secondary">@this.Badge</span>
-        }
-    </div>
+    <h2 class="card-header p-0">
+        <button type="button" class="btn d-flex align-items-center gap-2 w-100 text-start px-3 py-2"
+                aria-expanded="@(this._isExpanded ? "true" : "false")" @onclick="this.Toggle">
+            <span class="oi @(this._isExpanded ? "oi-chevron-bottom" : "oi-chevron-right")" aria-hidden="true"></span>
+            <span class="flex-grow-1 fw-semibold">@this.Title</span>
+            @if (this.Badge is not null)
+            {
+                <span class="badge bg-secondary">@this.Badge</span>
+            }
+        </button>
+    </h2>
     @if (this._isExpanded)
     {
         <div class="card-body">

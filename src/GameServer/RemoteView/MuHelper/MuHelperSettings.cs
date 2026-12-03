@@ -89,6 +89,9 @@ public sealed class MuHelperSettings : IMuHelperSettings
     /// <summary>Gets the self-heal threshold (% HP, e.g. 30 means heal when below 30%).</summary>
     public int HealThresholdPercent { get; init; }
 
+    /// <inheritdoc />
+    public int ManaThresholdPercent { get; init; } = 30;
+
     /// <summary>Gets a value indicating whether to use drain life.</summary>
     public bool UseDrainLife { get; init; }
 
@@ -140,8 +143,20 @@ public sealed class MuHelperSettings : IMuHelperSettings
     /// <inheritdoc />
     public int PickSocketMinimum { get; init; }
 
+    /// <inheritdoc/>
+    public bool PickLevel380 { get; init; }
+
+    /// <inheritdoc/>
+    public bool RequireLuck { get; init; }
+
+    /// <inheritdoc/>
+    public bool RequireOption { get; init; }
+
     /// <summary>Gets the extra item names. Up to 12 item name substrings; pick any dropped item whose name contains one of these.</summary>
     public IReadOnlyList<string> ExtraItemNames { get; init; } = [];
+
+    /// <inheritdoc />
+    public IReadOnlyList<MuHelperItemFilter>? ExtraItemFilters { get; init; }
 
     /// <summary>Gets a value indicating whether to repair items.</summary>
     public bool RepairItem { get; init; }
@@ -167,8 +182,7 @@ public sealed class MuHelperSettings : IMuHelperSettings
     public bool AutoSelectBuffs => false;
 
     /// <inheritdoc />
-    /// <remarks>The client-side MU Helper has no mana potion setting; this only exists for server-side bots.</remarks>
-    public bool UseManaPotion => false;
+    public bool UseManaPotion { get; init; }
 
     /// <inheritdoc />
     /// <remarks>A human picked their hunting spot deliberately, so their offline session fights whatever is there.</remarks>
