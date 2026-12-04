@@ -42,6 +42,29 @@ public abstract class FixItemOptionsAndAttackSpeedPlugInBase : UpdatePlugInBase
     public override DateTime CreatedAt => new(2025, 03, 05, 16, 0, 0, DateTimeKind.Utc);
 
     /// <inheritdoc />
+    public override int Version => 2;
+
+    /// <inheritdoc />
+    public override DateTime UpdatedAt => new(2026, 12, 04, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <inheritdoc />
+    protected override async ValueTask ApplyAsync(IContext context, GameConfiguration gameConfiguration, int? installedVersion)
+    {
+        if (installedVersion is null or < 1)
+        {
+            await this.ApplyAsync(context, gameConfiguration).ConfigureAwait(false);
+        }
+
+        var zenOption = gameConfiguration.ItemOptions.SelectMany(group => group.PossibleOptions)
+            .FirstOrDefault(option => option.OptionType == ItemOptionTypes.Excellent
+                && option.Number == 1 && option.PowerUpDefinition?.TargetAttribute == Stats.MoneyAmountRate);
+        if (zenOption?.PowerUpDefinition?.Boost?.ConstantValue is { Value: 1.4f, AggregateType: AggregateType.Multiplicate } boost)
+        {
+            boost.Value = ExcellentOptions.ZenMultiplier;
+        }
+    }
+
+    /// <inheritdoc />
     protected override async ValueTask ApplyAsync(IContext context, GameConfiguration gameConfiguration)
     {
         var attackSpeedByWeapon = Stats.AttackSpeedByWeapon.GetPersistent(gameConfiguration);

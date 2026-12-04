@@ -68,7 +68,7 @@ docker compose exec -T database psql -Xq -v ON_ERROR_STOP=1 -U postgres -d openm
 export CP_DB_PASSWORD
 docker compose exec -T -e CP_DB_PASSWORD database psql -Xq -v ON_ERROR_STOP=1 -U postgres -d openmu < combat-power.sql
 docker compose --profile combat-power up -d --build combat-power
-changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < chaos-castle-schedule.sql)
+changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < competitive-event-schedule.sql)
 potions_changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < potion-stacks.sql)
 warps_changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < browser-warps.sql)
 lahap_changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < lahap-spawns.sql)

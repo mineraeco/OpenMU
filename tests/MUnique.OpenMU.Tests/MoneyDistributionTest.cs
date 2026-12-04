@@ -5,11 +5,15 @@
 namespace MUnique.OpenMU.Tests;
 
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using MUnique.OpenMU.AttributeSystem;
+using MUnique.OpenMU.DataModel;
+using MUnique.OpenMU.DataModel.Configuration.Items;
 using MUnique.OpenMU.GameLogic;
 using MUnique.OpenMU.GameLogic.Attributes;
 using MUnique.OpenMU.Pathfinding;
 using NUnit.Framework;
+using BasicModel = MUnique.OpenMU.Persistence.BasicModel;
 
 /// <summary>
 /// Tests for the distribution of a money drop between the players which earned it.
@@ -96,6 +100,63 @@ public class MoneyDistributionTest
 
         Assert.That(await money.TryPickUpByAsync(player).ConfigureAwait(false), Is.True);
         Assert.That(player.Money, Is.EqualTo(200));
+    }
+
+    /// <summary>
+    /// Credits the same pile before equipping Excellent armor, with each additional piece, and after unequipping it.
+    /// </summary>
+    [Test]
+    public async Task ExcellentZenOptionsMultiplyOnlyWhileEquippedAsync()
+    {
+        var player = await PlayerTestHelper.CreatePlayerAsync().ConfigureAwait(false);
+        Mock.Get(player.GameContext.Configuration).Setup(c => c.ItemStatProfiles).Returns(TestItemStatProfiles.Configuration.ItemStatProfiles);
+        player.GameContext.Configuration.MaximumInventoryMoney = int.MaxValue;
+        player.Money = 0;
+        var inventory = player.Inventory!;
+        var armor = CreateArmorPiece(InventoryConstants.ArmorSlot);
+        var helm = CreateArmorPiece(InventoryConstants.HelmSlot);
+
+        await CheckPickupAsync(101).ConfigureAwait(false);
+        await inventory.AddItemAsync(InventoryConstants.ArmorSlot, armor).ConfigureAwait(false);
+        await CheckPickupAsync(131).ConfigureAwait(false);
+        await CheckPickupAsync(130, 100).ConfigureAwait(false);
+        await inventory.AddItemAsync(InventoryConstants.HelmSlot, helm).ConfigureAwait(false);
+        await CheckPickupAsync(170).ConfigureAwait(false);
+        await CheckPickupAsync(169, 100).ConfigureAwait(false);
+        await inventory.RemoveItemAsync(armor).ConfigureAwait(false);
+        await inventory.RemoveItemAsync(helm).ConfigureAwait(false);
+        await inventory.AddItemAsync(armor).ConfigureAwait(false);
+        await CheckPickupAsync(101).ConfigureAwait(false);
+
+        async ValueTask CheckPickupAsync(int expected, uint baseAmount = 101)
+        {
+            var before = player.Money;
+            var pile = new DroppedMoney(baseAmount, DropPosition, player.CurrentMap!);
+            Assert.That(await pile.TryPickUpByAsync(player).ConfigureAwait(false), Is.True);
+            Assert.That(player.Money - before, Is.EqualTo(expected));
+        }
+
+        static BasicModel.Item CreateArmorPiece(byte slot)
+        {
+            var slotType = new BasicModel.ItemSlotType();
+            slotType.ItemSlots.Add(slot);
+            var definition = new BasicModel.ItemDefinition { ItemSlot = slotType, Width = 1, Height = 1, Durability = 10 };
+            var item = new BasicModel.Item { Definition = definition, Durability = definition.Durability };
+            item.ItemOptions.Add(new BasicModel.ItemOptionLink
+            {
+                ItemOption = new BasicModel.IncreasableItemOption
+                {
+                    OptionType = ItemOptionTypes.Excellent,
+                    Number = 1,
+                    PowerUpDefinition = new BasicModel.PowerUpDefinition
+                    {
+                        TargetAttribute = Stats.MoneyAmountRate,
+                        Boost = new BasicModel.PowerUpDefinitionValue { ConstantValue = { Value = 1.3f, AggregateType = AggregateType.Multiplicate } },
+                    },
+                },
+            });
+            return item;
+        }
     }
 
     /// <summary>

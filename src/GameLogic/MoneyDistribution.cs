@@ -207,9 +207,20 @@ internal static class MoneyDistribution
 
     private static long GetScaledAmount(Player player, uint amount)
     {
-        // The rate is applied in double precision: a float multiplication would round money amounts
-        // above the ~16.7M the float mantissa can represent exactly, before the cast to long.
-        return (long)(amount * (double)(player.Attributes?[Stats.MoneyAmountRate] ?? 1.0f));
+        var rate = player.Attributes?[Stats.MoneyAmountRate] ?? 1f;
+        if (amount == 0 || !float.IsFinite(rate) || rate <= 0)
+        {
+            return 0;
+        }
+
+        // Any amount above uint.MaxValue already exceeds every supported wallet.
+        if (amount * (double)rate >= uint.MaxValue)
+        {
+            return uint.MaxValue;
+        }
+
+        // Convert the rate before multiplying. Widening 1.3f to double pays only 129 Zen for 100.
+        return (long)(amount * (decimal)rate);
     }
 
     /// <summary>

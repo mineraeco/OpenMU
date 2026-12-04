@@ -18,6 +18,11 @@ using MUnique.OpenMU.Persistence.Initialization.Properties;
 public class ExcellentOptions : InitializerBase
 {
     /// <summary>
+    /// Zen multiplier granted by one equipped Excellent Zen option.
+    /// </summary>
+    public const float ZenMultiplier = 1.30f;
+
+    /// <summary>
     /// The name of the <see cref="ItemOptionDefinition"/> of excellent defense options.
     /// </summary>
     public static readonly string DefenseOptionsName = "Excellent Defense Options";
@@ -123,7 +128,7 @@ public class ExcellentOptions : InitializerBase
         definition.AddsRandomly = true;
         definition.MaximumOptionsPerItem = 2;
 
-        definition.PossibleOptions.Add(this.CreateExcellentOption(1, Stats.MoneyAmountRate, 1.4f, AggregateType.Multiplicate, ItemOptionDefinitionNumbers.ExcellentDefense));
+        definition.PossibleOptions.Add(this.CreateExcellentOption(1, Stats.MoneyAmountRate, ZenMultiplier, AggregateType.Multiplicate, ItemOptionDefinitionNumbers.ExcellentDefense));
         definition.PossibleOptions.Add(this.CreateExcellentOption(2, Stats.DefenseRatePvm, 1.1f, AggregateType.Multiplicate, ItemOptionDefinitionNumbers.ExcellentDefense));
         definition.PossibleOptions.Add(this.CreateExcellentOption(3, Stats.DamageReflection, 0.05f, AggregateType.AddRaw, ItemOptionDefinitionNumbers.ExcellentDefense));
         definition.PossibleOptions.Add(this.CreateExcellentOption(4, Stats.ArmorDamageDecrease, 0.04f, AggregateType.AddRaw, ItemOptionDefinitionNumbers.ExcellentDefense));

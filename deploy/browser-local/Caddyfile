@@ -11,12 +11,20 @@
     reverse_proxy /api/register 127.0.0.1:3100
 
     root * /srv/client
+    @gameEntry path /game /game/ /online /online/ /index.html
+    @mobileHint header Sec-CH-UA-Mobile ?1
+    @mobileAgent header_regexp User-Agent (?i)android|iphone|ipod|ipad|mobile|tablet|iemobile|opera\x20mini|silk|blackberry|webos
     @entry path /game
-    rewrite @entry /index.html
     @oldEntry path /online /online/ /game/
-    route @oldEntry {
-        rewrite * /game
-        redir {uri} 308
+    route @gameEntry {
+        header +Vary User-Agent
+        header +Vary Sec-CH-UA-Mobile
+        header @mobileHint Cache-Control "private, no-store"
+        redir @mobileHint http://localhost:3181/mobile 307
+        header @mobileAgent Cache-Control "private, no-store"
+        redir @mobileAgent http://localhost:3181/mobile 307
+        redir @oldEntry /game 308
+        rewrite @entry /index.html
     }
     file_server {
         precompressed br gzip
