@@ -69,6 +69,35 @@ public class CombatHandlerTests
     }
 
     /// <summary>
+    /// A player's helper should attack a monster already in reach when its previous target moves away.
+    /// </summary>
+    /// <param name="skillRange">The attack range in tiles.</param>
+    [TestCase((short)1)]
+    [TestCase((short)6)]
+    public async ValueTask PerformAttackAsync_SwitchesToNearestMonsterAsync(short skillRange)
+    {
+        var player = await this.CreateOfflinePlayerAsync().ConfigureAwait(false);
+        player.Position = this._origin;
+        player.HuntingOrigin = this._origin;
+        var map = player.CurrentMap!;
+        var first = await this.CreateMonsterAsync(new Point(101, 100)).ConfigureAwait(false);
+        await map.AddAsync(first).ConfigureAwait(false);
+        var skill = new TestSkill { Number = 61, Range = skillRange };
+        await player.SkillList!.AddLearnedSkillAsync(skill).ConfigureAwait(false);
+        var config = new MuHelperSettings { HuntingRange = 8, BasicSkillId = 61 };
+        var handler = new CombatHandler(player, config, new MovementHandler(player, config));
+        await handler.PerformAttackAsync().ConfigureAwait(false);
+
+        first.Position = new Point(105, 100);
+        var next = await this.CreateMonsterAsync(new Point(100, 101)).ConfigureAwait(false);
+        await map.AddAsync(next).ConfigureAwait(false);
+        await handler.PerformAttackAsync().ConfigureAwait(false);
+
+        Assert.That(player.IsWalking, Is.False);
+        Assert.That(player.Rotation, Is.EqualTo(player.GetDirectionTo(next)));
+    }
+
+    /// <summary>
     /// Tests that <see cref="CombatHandler.PerformAttackAsync"/> does not pick a monster summoned by a
     /// player as its target: it belongs to its owner, and hitting it grants the owner self-defense
     /// against the attacker.

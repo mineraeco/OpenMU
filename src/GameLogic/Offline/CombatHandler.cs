@@ -526,23 +526,33 @@ public sealed class CombatHandler
         }
 
         var targets = this.GetAttackableTargetsInHuntingRange().ToList();
-        if (this._currentTarget is null)
+        bool CanApproach(IAttackable target) => target.Id != this._unreachableTargetId || DateTime.UtcNow >= this._unreachableTargetUntilUtc;
+
+        if (!this.IsBot && this._currentTarget is null or Monster)
+        {
+            // A player's hunt picks the nearest eligible target on every tick, even for ranged skills.
+            var nearest = targets.Where(CanApproach).MinBy(t =>
+                (this._player.Position.EuclideanDistanceSquaredTo(t.Position), !ReferenceEquals(t, this._currentTarget)));
+            if (!ReferenceEquals(nearest, this._currentTarget))
+            {
+                this._currentTarget = nearest;
+                this._approachFailures = 0;
+            }
+        }
+        else if (this._currentTarget is null)
         {
             // The competitor lookup is a second area-of-interest query, so it only runs when a new target
             // is actually needed - not on every tick of a fight. The counts below stay unfiltered: claimed
             // monsters are still part of the pack an area skill hits.
-            var pool = this.IsBot ? this.PreferUnclaimedTargets(targets) : targets;
-            var candidates = pool
-                .Where(m => m.Id != this._unreachableTargetId || DateTime.UtcNow >= this._unreachableTargetUntilUtc)
+            var candidates = this.PreferUnclaimedTargets(targets)
+                .Where(CanApproach)
                 .OrderBy(m => m.GetDistanceTo(this._player))
-                .Take(this.IsBot ? 2 : 1)
+                .Take(2)
                 .ToList();
 
             // A bot chooses randomly among the two nearest candidates instead of strictly the nearest
             // one: with many bots on one ground, deterministic nearest-first makes them all dogpile the
-            // same monster and roam as a pack, which looks distinctly bot-like and wastes damage on
-            // overkill. A player's own offline session keeps hitting the nearest monster - it is his
-            // character's hunting efficiency, not a crowd to camouflage.
+            // same monster and roam as a pack, which looks distinctly bot-like and wastes damage on overkill.
             this._currentTarget = candidates.SelectRandom();
         }
 

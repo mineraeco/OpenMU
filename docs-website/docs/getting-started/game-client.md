@@ -151,6 +151,11 @@ character before closing the tab. The game server continues charging the
 Helper's usual Zen fees. Signing in again stops the offline hunt and loads
 the saved XP and inventory. The game server must stay running during the hunt.
 
+The Helper targets the nearest eligible monster inside the hunting radius,
+including when hunting offline. If the current monster moves away and another
+is closer, the Helper switches even if the first is still within skill range.
+At equal distance it keeps its current target.
+
 For a rendering check, open the performance overlay with
 `Ctrl+Alt+Shift+P`. Record the rendering resolution and scale, browser, GPU,
 nearby players, monsters and active skills when comparing combat frame rates.
