@@ -8,6 +8,11 @@ CREATE TEMP TABLE previous_rules ON COMMIT DROP AS
 SELECT p."Id",p."IsActive",p."CustomConfiguration"::jsonb AS rules FROM config."PlugInConfiguration" p JOIN mekka_config c ON c.id=p."GameConfigurationId"
 WHERE "TypeId" IN ('6a9d585d-79d7-4674-b6ea-7e87392fa501','0f1e2d3c-4b5a-6978-8c7d-6e5f4a3b2c1d');
 CREATE TEMP TABLE changed_data (n int) ON COMMIT DROP;
+WITH changed AS (
+ UPDATE config."GameConfiguration" SET "ExperienceRate"=100
+ WHERE "Id" IN (SELECT id FROM mekka_config) AND "ExperienceRate" IS DISTINCT FROM 100
+ RETURNING 1
+) INSERT INTO changed_data SELECT * FROM changed;
 INSERT INTO config."AttributeDefinition" ("Id","GameConfigurationId","Designation","Description")
 SELECT counter.id::uuid,c.id,counter.name,counter.description FROM mekka_config c CROSS JOIN (VALUES
  ('07898cb0-c1f3-45df-a6d3-ead028385818','Reset Reward Day','Calendar day number of the last reset reward.'),

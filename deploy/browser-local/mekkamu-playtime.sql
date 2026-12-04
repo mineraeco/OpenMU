@@ -41,6 +41,9 @@ DECLARE today date:=(now() AT TIME ZONE 'America/Sao_Paulo')::date; monday date:
  daily integer; weekly integer; period date; definition uuid; reward_id uuid; waiting_id uuid; box uuid;
  claimed integer[]; result text:='status'; config_id uuid; done integer; last_login date; step integer;
  vip_attribute constant uuid := '195474d6-59a2-4033-9c30-8628ecc0097e';
+ -- Keep the original weekly identifier for client requests and historical receipts.
+ weekly_claim_key constant integer := 600;
+ weekly_target_minutes constant integer := 24 * 60;
  daily_multiplier integer; claim_quantity integer; claimed_quantities jsonb;
  award record; durability integer; i integer;
 BEGIN
@@ -69,15 +72,18 @@ BEGIN
      done:=step; last_login:=today; result:='delivered';
    END IF;
  ELSIF milestone<>0 THEN
-   IF milestone NOT IN (30,60,120,240,600) THEN RAISE EXCEPTION 'Unknown milestone'; END IF;
-   period:=CASE WHEN milestone=600 THEN monday ELSE today END;
-   IF (CASE WHEN milestone=600 THEN weekly ELSE daily END)<milestone*60 THEN result:='locked';
+   IF milestone NOT IN (30,60,120,240,weekly_claim_key) THEN RAISE EXCEPTION 'Unknown milestone'; END IF;
+   period:=CASE WHEN milestone=weekly_claim_key THEN monday ELSE today END;
+   IF milestone=weekly_claim_key AND EXISTS (SELECT FROM mu_plugins.play_claim
+       WHERE account_id=owner_id AND period_start=monday AND threshold_minutes=weekly_claim_key) THEN result:='claimed';
+   ELSIF (milestone=weekly_claim_key AND weekly<weekly_target_minutes*60)
+      OR (milestone<>weekly_claim_key AND daily<milestone*60) THEN result:='locked';
    ELSE
-     claim_quantity:=CASE milestone WHEN 600 THEN 200 WHEN 240 THEN 2*daily_multiplier ELSE daily_multiplier END;
+     claim_quantity:=CASE milestone WHEN weekly_claim_key THEN 200 WHEN 240 THEN 2*daily_multiplier ELSE daily_multiplier END;
      INSERT INTO mu_plugins.play_claim (account_id,period_start,threshold_minutes,quantity,item_id)
        VALUES(owner_id,period,milestone,claim_quantity,NULL) ON CONFLICT DO NOTHING;
      IF FOUND THEN result:='delivered'; ELSE result:='claimed'; END IF;
-     IF result='delivered' AND milestone=600 THEN
+     IF result='delivered' AND milestone=weekly_claim_key THEN
        INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
        VALUES(gen_random_uuid(),owner_id,0,200,now(),'Weekly playtime','playtime/'||owner_id||'/'||monday);
      END IF;
@@ -99,11 +105,11 @@ BEGIN
    END LOOP;
  END IF;
  SELECT coalesce(array_agg(threshold_minutes ORDER BY threshold_minutes),'{}'),
-   coalesce(jsonb_object_agg(threshold_minutes,quantity) FILTER (WHERE threshold_minutes<600),'{}'::jsonb)
+   coalesce(jsonb_object_agg(threshold_minutes,quantity) FILTER (WHERE threshold_minutes<weekly_claim_key),'{}'::jsonb)
  INTO claimed,claimed_quantities FROM mu_plugins.play_claim
- WHERE account_id=owner_id AND ((threshold_minutes<600 AND period_start=today) OR (threshold_minutes=600 AND period_start=monday));
+ WHERE account_id=owner_id AND ((threshold_minutes<weekly_claim_key AND period_start=today) OR (threshold_minutes=weekly_claim_key AND period_start=monday));
  SELECT zen_box INTO box FROM mu_plugins.login_reward WHERE account_id=owner_id AND login_reward.step=1 AND character_id=actor_id;
- RETURN jsonb_build_object('daily',daily,'weekly',weekly,'dailyMultiplier',daily_multiplier,'claimedQuantities',claimed_quantities,'claimed',claimed,'result',result,'day',today,
+ RETURN jsonb_build_object('daily',daily,'weekly',weekly,'weeklyTargetMinutes',weekly_target_minutes,'dailyMultiplier',daily_multiplier,'claimedQuantities',claimed_quantities,'claimed',claimed,'result',result,'day',today,
    'loginDays',done,'loginReady',done<7 AND last_login IS DISTINCT FROM today,'zenBox',box,
    'pending',coalesce((SELECT jsonb_agg(w."Id") FROM data."WaitingItem" w
       JOIN data."Item" i ON i."Id"=w."ItemId" WHERE w."CharacterId"=actor_id AND i."ItemStorageId" IS NULL

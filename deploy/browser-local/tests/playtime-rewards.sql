@@ -20,6 +20,11 @@ BEGIN
  (SELECT seconds FROM mu_plugins.play_day WHERE account_id=owner AND day=monday-7)<>15 THEN RAISE EXCEPTION 'midnight or duplicate error'; END IF;
  r:=mu_plugins.play_rewards(owner,actor,30,'life');IF r->>'result'<>'locked' THEN RAISE EXCEPTION 'early claim'; END IF;
  INSERT INTO mu_plugins.play_day VALUES(owner,last_day,36000);
+ r:=mu_plugins.play_rewards(owner,actor,600,'');
+ IF r->>'result'<>'locked' OR (r->>'weeklyTargetMinutes')::int IS DISTINCT FROM 1440 THEN RAISE EXCEPTION 'old weekly threshold'; END IF;
+ UPDATE mu_plugins.play_day SET seconds=86399 WHERE account_id=owner AND day=last_day;
+ IF mu_plugins.play_rewards(owner,actor,600,'')->>'result'<>'locked' THEN RAISE EXCEPTION 'one second early'; END IF;
+ UPDATE mu_plugins.play_day SET seconds=86400 WHERE account_id=owner AND day=last_day;
  FOREACH before_qty IN ARRAY ARRAY[30,60,120,240,600] LOOP
    IF before_qty=600 THEN
      INSERT INTO data."AccountAttributeGrant" ("Id","AccountId","AttributeId","Value","ValidUntil")
@@ -42,6 +47,10 @@ BEGIN
  END LOOP;
  IF (SELECT count(*) FROM data."WaitingItem" w JOIN data."Item" i ON i."Id"=w."ItemId" JOIN config."ItemDefinition" d ON d."Id"=i."DefinitionId"
      JOIN mu_plugins.reward_delivery q ON q.waiting_id=w."Id" WHERE w."CharacterId"=actor AND (d."Group",d."Number",i."Level")=(14,11,12))<>2 THEN RAISE EXCEPTION 'two +5 boxes'; END IF;
+ -- Existing weekly receipts still count even if the account has only played ten hours.
+ UPDATE mu_plugins.play_day SET seconds=36000 WHERE account_id=owner AND day=last_day;
+ r:=mu_plugins.play_rewards(owner,actor,600,'');
+ IF r->>'result'<>'claimed' OR NOT (r->'claimed' @> '[600]'::jsonb) THEN RAISE EXCEPTION 'old weekly receipt'; END IF;
  -- Expire Gold after testing the weekly and seven-day prizes on that plan.
  UPDATE data."AccountAttributeGrant" SET "ValidUntil"=now()-interval '1 minute'
  WHERE "AccountId"=owner AND "AttributeId"=vip_attribute;
