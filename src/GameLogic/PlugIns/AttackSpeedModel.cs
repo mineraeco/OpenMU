@@ -11,8 +11,16 @@ using MUnique.OpenMU.GameLogic.Attributes;
 /// Resolves the minimum delay between two attacks from the common attack/magic speed
 /// settings and the optional per-skill profiles.
 /// </summary>
-internal static class AttackSpeedModel
+public static class AttackSpeedModel
 {
+    /// <summary>Gets the configured minimum attack interval in milliseconds.</summary>
+    /// <param name="config">The configured speed limits.</param>
+    /// <param name="player">The attacking player.</param>
+    /// <param name="skill">The skill, or null for a regular attack.</param>
+    /// <returns>The minimum interval in milliseconds.</returns>
+    public static double GetIntervalMilliseconds(SpeedHackDetectConfiguration config, Player player, Skill? skill)
+        => Resolve(config, player, skill).IntervalMs;
+
     /// <summary>
     /// Resolves the attack speed limit for the specified skill.
     /// </summary>

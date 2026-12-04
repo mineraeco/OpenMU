@@ -18,7 +18,7 @@ WITH RECURSIVE families(id, next_id, family, class_num) AS (
     JOIN data."Account" a ON a."Id" = c."AccountId"
     JOIN families f ON f.id = c."CharacterClassId"
     LEFT JOIN data."StatAttribute" s ON s."CharacterId" = c."Id" AND s."DefinitionId" IN (lvl, mastery, resets)
-    WHERE NOT a."IsBot" AND NOT a."IsTemplate" AND c."CharacterStatus" = 0
+    WHERE NOT a."IsBot" AND NOT a."IsTemplate" AND a."State" NOT IN (1,2,3) AND c."CharacterStatus" = 0
     GROUP BY c."Id", f.family, f.class_num
 ), placed AS (
     SELECT *, row_number() OVER (ORDER BY r DESC, ml DESC, level DESC, mxp DESC, xp DESC, id) AS overall

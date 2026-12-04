@@ -27,6 +27,16 @@ if [ ! -e .env.register ]; then
     trap - EXIT
 fi
 
+if [ ! -e .env.cp ]; then
+    umask 077
+    secrets=$(mktemp .env.cp.XXXXXX)
+    trap 'rm -f "$secrets"' EXIT
+    printf 'CP_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" > "$secrets"
+    ln "$secrets" .env.cp || test -f .env.cp
+    rm -f "$secrets"
+    trap - EXIT
+fi
+
 docker compose up -d --build
 
 # Both listeners open after the first-run schema and Season 6 data are ready.
@@ -54,6 +64,10 @@ rules_changed=$(docker compose exec -T database psql -XqAt -v ON_ERROR_STOP=1 -U
 hunting_changed=$(docker compose exec -T database psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d openmu < mekkamu-hunting.sql)
 docker compose exec -T database psql -Xq -v ON_ERROR_STOP=1 -U postgres -d openmu < mekkamu-playtime.sql
 docker compose exec -T database psql -Xq -v ON_ERROR_STOP=1 -U postgres -d openmu < mekkamu-ranking.sql
+. ./.env.cp
+export CP_DB_PASSWORD
+docker compose exec -T -e CP_DB_PASSWORD database psql -Xq -v ON_ERROR_STOP=1 -U postgres -d openmu < combat-power.sql
+docker compose --profile combat-power up -d --build combat-power
 changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < chaos-castle-schedule.sql)
 potions_changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < potion-stacks.sql)
 warps_changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < browser-warps.sql)

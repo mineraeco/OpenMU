@@ -20,6 +20,20 @@ services:
       context: ../../src
       dockerfile: Startup/Dockerfile
 
+  combat-power:
+    profiles: [combat-power]
+    build:
+      context: ./combat-power
+      args:
+        OPENMU_IMAGE: openmu-local-base
+      additional_contexts:
+        openmu-local-base: service:server-source
+    restart: unless-stopped
+    env_file: .env.cp
+    depends_on:
+      database:
+        condition: service_healthy
+
   game:
     build:
       context: ${MU_CLIENT_DIR:-../../../OpenMu-Client-Babylon}/openmu

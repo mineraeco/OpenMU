@@ -84,9 +84,20 @@ public static class AttackableExtensions
     /// <returns>
     /// The hit information.
     /// </returns>
-    public static async ValueTask<HitInfo> CalculateDamageAsync(this IAttacker attacker, IAttackable defender, SkillEntry? skill, bool isCombo, double damageFactor = 1.0)
+    public static ValueTask<HitInfo> CalculateDamageAsync(this IAttacker attacker, IAttackable defender, SkillEntry? skill, bool isCombo, double damageFactor = 1.0)
+        => ValueTask.FromResult(attacker.CalculateDamage(defender, skill, isCombo, damageFactor, Rand.GetRandomizer()));
+
+    /// <summary>Calculates one hit using the supplied roll source, including shield absorption.</summary>
+    /// <param name="attacker">The attacking object.</param>
+    /// <param name="defender">The defending object.</param>
+    /// <param name="skill">The skill or a regular attack.</param>
+    /// <param name="isCombo">Whether the hit is part of a combo.</param>
+    /// <param name="damageFactor">The damage multiplier.</param>
+    /// <param name="rolls">The random source used for this hit.</param>
+    /// <returns>The resolved hit.</returns>
+    public static HitInfo CalculateDamage(this IAttacker attacker, IAttackable defender, SkillEntry? skill, bool isCombo, double damageFactor, IRandomizer rolls)
     {
-        if (!attacker.IsAttackSuccessfulTo(defender))
+        if (!rolls.NextRandomBool(attacker.GetHitChanceTo(defender)))
         {
             return new HitInfo(0, 0, DamageAttributes.Undefined, 0, 0, skill);
         }
@@ -98,9 +109,9 @@ public static class AttackableExtensions
         var duelDmgDec = isClassicPvpDuel ? 0.6 : 1;
 
         DamageAttributes attributes = DamageAttributes.Undefined;
-        bool isCriticalHit = Rand.NextRandomBool(attacker.Attributes[Stats.CriticalDamageChance]);
-        bool isExcellentHit = Rand.NextRandomBool(attacker.Attributes[Stats.ExcellentDamageChance]);
-        bool isIgnoringDefense = Rand.NextRandomBool(attacker.Attributes[Stats.DefenseIgnoreChance]);
+        bool isCriticalHit = rolls.NextRandomBool(attacker.Attributes[Stats.CriticalDamageChance]);
+        bool isExcellentHit = rolls.NextRandomBool(attacker.Attributes[Stats.ExcellentDamageChance]);
+        bool isIgnoringDefense = rolls.NextRandomBool(attacker.Attributes[Stats.DefenseIgnoreChance]);
 
         var defense = 0;
         if (isIgnoringDefense)
@@ -143,7 +154,7 @@ public static class AttackableExtensions
                 }
                 else
                 {
-                    dmg = Rand.NextInt(baseMinDamage, baseMaxDamage);
+                    dmg = rolls.NextInt(baseMinDamage, baseMaxDamage);
                 }
             }
 
@@ -194,7 +205,7 @@ public static class AttackableExtensions
                 }
                 else
                 {
-                    dmg = Rand.NextInt(baseMinDamage, baseMaxDamage);
+                    dmg = rolls.NextInt(baseMinDamage, baseMaxDamage);
                 }
 
                 dmg = (int)((dmg * duelDmgDec) - defense);
@@ -315,7 +326,7 @@ public static class AttackableExtensions
                 attributes |= DamageAttributes.Combo;
             }
 
-            bool isDoubleDamage = Rand.NextRandomBool(attacker.Attributes[Stats.DoubleDamageChance]);
+            bool isDoubleDamage = rolls.NextRandomBool(attacker.Attributes[Stats.DoubleDamageChance]);
             if (isDoubleDamage)
             {
                 dmg *= 2;
@@ -329,7 +340,7 @@ public static class AttackableExtensions
             }
         }
 
-        return defender.GetHitInfo((uint)dmg, attributes, attacker, (uint)manaToll, skill, (uint)petDamage);
+        return defender.GetHitInfo((uint)dmg, attributes, attacker, (uint)manaToll, skill, (uint)petDamage, rolls);
     }
 
     /// <summary>
@@ -344,27 +355,7 @@ public static class AttackableExtensions
     /// <param name="petDamage">The pet damage.</param>
     /// <returns>The calculated hit info.</returns>
     public static HitInfo GetHitInfo(this IAttackable defender, uint damage, DamageAttributes attributes, IAttacker attacker, uint manaToll = 0, SkillEntry? skill = null, uint petDamage = 0)
-    {
-        var triggersHitShock = !attributes.HasFlag(DamageAttributes.Bleed) && defender.GetsHitShocked(damage);
-
-        if (skill?.EnsureSkillAttributes(attacker.Attributes) is { } skillAttributes
-            && Rand.NextRandomBool(skillAttributes[Stats.DragonSlasherShieldDamageChance]))
-        {
-            var slasherShieldDamage = defender.Attributes[Stats.CurrentShield] * skillAttributes[Stats.DragonSlasherShieldDamageRate];
-            return new HitInfo(damage, (uint)slasherShieldDamage, attributes, manaToll, petDamage, skill, triggersHitShock);
-        }
-
-        var shieldBypass = Rand.NextRandomBool(attacker.Attributes[Stats.ShieldBypassChance]);
-        if (shieldBypass || defender.Attributes[Stats.CurrentShield] < 1)
-        {
-            return new HitInfo(damage, 0, attributes, manaToll, petDamage, skill, triggersHitShock);
-        }
-
-        var shieldRatio = defender.Attributes[Stats.ShieldRatio] - attacker.Attributes[Stats.ShieldDecreaseRateIncrease];
-        shieldRatio = Math.Max(0, shieldRatio);
-        var shieldDamage = (uint)(damage * shieldRatio);
-        return new HitInfo(damage - shieldDamage, shieldDamage, attributes, manaToll, petDamage, skill, triggersHitShock);
-    }
+        => defender.GetHitInfo(damage, attributes, attacker, manaToll, skill, petDamage, Rand.GetRandomizer());
 
     /// <summary>
     /// Applies the magic effect of the player's skill to the target.
@@ -750,13 +741,11 @@ public static class AttackableExtensions
         return defender.Attributes[Stats.DefenseRatePvm] + defender.Attributes[Stats.IncreaseBlockBonus];
     }
 
-    private static bool IsAttackSuccessfulTo(this IAttacker attacker, IAttackable defender)
-    {
-        var hitChance = attacker.GetHitChanceTo(defender);
-        return Rand.NextRandomBool(hitChance);
-    }
-
-    private static float GetHitChanceTo(this IAttacker attacker, IAttackable defender)
+    /// <summary>Gets the configured PvP or PvM hit probability for the two actors.</summary>
+    /// <param name="attacker">The attacking object.</param>
+    /// <param name="defender">The defending object.</param>
+    /// <returns>The probability of a hit.</returns>
+    public static float GetHitChanceTo(this IAttacker attacker, IAttackable defender)
     {
         float defenseRate;
         float attackRate;
@@ -778,6 +767,29 @@ public static class AttackableExtensions
         }
 
         return hitChance;
+    }
+
+    private static HitInfo GetHitInfo(this IAttackable defender, uint damage, DamageAttributes attributes, IAttacker attacker, uint manaToll, SkillEntry? skill, uint petDamage, IRandomizer rolls)
+    {
+        var triggersHitShock = !attributes.HasFlag(DamageAttributes.Bleed) && defender.GetsHitShocked(damage, rolls);
+
+        if (skill?.EnsureSkillAttributes(attacker.Attributes) is { } skillAttributes
+            && rolls.NextRandomBool(skillAttributes[Stats.DragonSlasherShieldDamageChance]))
+        {
+            var slasherShieldDamage = defender.Attributes[Stats.CurrentShield] * skillAttributes[Stats.DragonSlasherShieldDamageRate];
+            return new HitInfo(damage, (uint)slasherShieldDamage, attributes, manaToll, petDamage, skill, triggersHitShock);
+        }
+
+        var shieldBypass = rolls.NextRandomBool(attacker.Attributes[Stats.ShieldBypassChance]);
+        if (shieldBypass || defender.Attributes[Stats.CurrentShield] < 1)
+        {
+            return new HitInfo(damage, 0, attributes, manaToll, petDamage, skill, triggersHitShock);
+        }
+
+        var shieldRatio = defender.Attributes[Stats.ShieldRatio] - attacker.Attributes[Stats.ShieldDecreaseRateIncrease];
+        shieldRatio = Math.Max(0, shieldRatio);
+        var shieldDamage = (uint)(damage * shieldRatio);
+        return new HitInfo(damage - shieldDamage, shieldDamage, attributes, manaToll, petDamage, skill, triggersHitShock);
     }
 
     private static AttributeDefinition GetDefenseAttribute(this IAttackable defender, IAttacker attacker)
@@ -1111,8 +1123,9 @@ public static class AttackableExtensions
     /// </summary>
     /// <param name="defender">The defending player.</param>
     /// <param name="damage">The damage caused.</param>
+    /// <param name="rolls">The random source for the shock check.</param>
     /// <returns><c>true</c> if the hit should shock the defender; <c>false</c> otherwise.</returns>
-    private static bool GetsHitShocked(this IAttackable defender, float damage)
+    private static bool GetsHitShocked(this IAttackable defender, float damage, IRandomizer rolls)
     {
         if (defender is not Player
             || defender.Attributes[Stats.IsUniriaEquipped] > 0
@@ -1123,6 +1136,6 @@ public static class AttackableExtensions
         }
 
         return damage >= defender.Attributes[Stats.HitShockDamageThreshold]
-            && Rand.NextRandomBool(defender.Attributes[Stats.HitShockChance]);
+            && rolls.NextRandomBool(defender.Attributes[Stats.HitShockChance]);
     }
 }

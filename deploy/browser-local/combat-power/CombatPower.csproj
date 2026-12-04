@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(OpenMuDir)' == ''">
+    <ProjectReference Include="../../../src/GameLogic/MUnique.OpenMU.GameLogic.csproj" />
+    <ProjectReference Include="../../../src/Persistence/EntityFramework/MUnique.OpenMU.Persistence.EntityFramework.csproj" />
+    <ProjectReference Include="../../../src/Persistence/InMemory/MUnique.OpenMU.Persistence.InMemory.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OpenMuDir)' != ''">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="$(OpenMuDir)/MUnique.OpenMU.*.dll;$(OpenMuDir)/Npgsql.dll;$(OpenMuDir)/Microsoft.EntityFrameworkCore.dll;$(OpenMuDir)/Nito.*.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup><None Update="references.json;skill-delays.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+</Project>

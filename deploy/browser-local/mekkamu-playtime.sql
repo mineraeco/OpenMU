@@ -40,10 +40,19 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE today date:=(now() AT TIME ZONE 'America/Sao_Paulo')::date; monday date:=today-(extract(isodow FROM today)::int-1);
  daily integer; weekly integer; period date; definition uuid; reward_id uuid; waiting_id uuid; box uuid;
  claimed integer[]; result text:='status'; config_id uuid; done integer; last_login date; step integer;
+ vip_attribute constant uuid := '195474d6-59a2-4033-9c30-8628ecc0097e';
+ daily_multiplier integer; claim_quantity integer; claimed_quantities jsonb;
  award record; durability integer; i integer;
 BEGIN
  SELECT k."GameConfigurationId" INTO STRICT config_id FROM data."Character" c JOIN config."CharacterClass" k ON k."Id"=c."CharacterClassId" WHERE c."Id"=actor_id AND c."AccountId"=owner_id;
  IF milestone<>0 THEN PERFORM pg_advisory_xact_lock(hashtextextended(owner_id::text,318)); END IF;
+ -- Account VIP is the sum of permanent attributes and grants which have not expired.
+ SELECT 1 + greatest(0, least(3, trunc(
+   coalesce((SELECT sum("Value") FROM data."StatAttribute"
+     WHERE "AccountId"=owner_id AND "DefinitionId"=vip_attribute),0)
+   + coalesce((SELECT sum("Value") FROM data."AccountAttributeGrant"
+     WHERE "AccountId"=owner_id AND "AttributeId"=vip_attribute AND ("ValidUntil" IS NULL OR "ValidUntil">now())),0)
+ )::int)) INTO daily_multiplier;
  SELECT count(*),max(day) INTO done,last_login FROM mu_plugins.login_reward WHERE account_id=owner_id;
  SELECT floor(coalesce(sum(seconds) FILTER(WHERE day=today),0)),floor(coalesce(sum(seconds),0)) INTO daily,weekly FROM mu_plugins.play_day WHERE account_id=owner_id AND day BETWEEN monday AND today;
  IF milestone<0 THEN
@@ -64,7 +73,9 @@ BEGIN
    period:=CASE WHEN milestone=600 THEN monday ELSE today END;
    IF (CASE WHEN milestone=600 THEN weekly ELSE daily END)<milestone*60 THEN result:='locked';
    ELSE
-     INSERT INTO mu_plugins.play_claim VALUES(owner_id,period,milestone,CASE milestone WHEN 240 THEN 2 WHEN 600 THEN 200 ELSE 1 END,NULL) ON CONFLICT DO NOTHING;
+     claim_quantity:=CASE milestone WHEN 600 THEN 200 WHEN 240 THEN 2*daily_multiplier ELSE daily_multiplier END;
+     INSERT INTO mu_plugins.play_claim (account_id,period_start,threshold_minutes,quantity,item_id)
+       VALUES(owner_id,period,milestone,claim_quantity,NULL) ON CONFLICT DO NOTHING;
      IF FOUND THEN result:='delivered'; ELSE result:='claimed'; END IF;
      IF result='delivered' AND milestone=600 THEN
        INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
@@ -74,12 +85,12 @@ BEGIN
  END IF;
  IF result='delivered' THEN
    FOR award IN SELECT * FROM (VALUES
-     (30,12,15,0,1),(60,14,14,0,1),(120,14,16,0,1),(240,14,13,0,2),
+     (30,12,15,0,NULL),(60,14,14,0,NULL),(120,14,16,0,NULL),(240,14,13,0,NULL),
      (-2,12,15,0,2),(-3,14,13,0,2),(-4,13,14,0,1),(-5,14,14,0,3),(-6,14,16,0,3),
      (-7,14,13,0,5),(-7,14,11,12,2)) v(m,g,n,l,q) WHERE m=milestone LOOP
      SELECT "Id","Durability" INTO STRICT definition,durability FROM config."ItemDefinition" WHERE "GameConfigurationId"=config_id AND "IsActive" AND ("Group","Number")=(award.g,award.n);
      IF milestone>0 THEN UPDATE mu_plugins.play_claim SET item_id=definition WHERE account_id=owner_id AND period_start=period AND threshold_minutes=milestone; END IF;
-     FOR i IN 1..award.q LOOP
+     FOR i IN 1..coalesce(award.q,claim_quantity) LOOP
        reward_id:=gen_random_uuid(); waiting_id:=gen_random_uuid();
        INSERT INTO data."Item" ("Id","DefinitionId","ItemSlot","Durability","Level","HasSkill","SocketCount") VALUES(reward_id,definition,0,greatest(1,durability),award.l,false,0);
        INSERT INTO data."WaitingItem" ("Id","ItemId","CharacterId","Reason","AddedAt") VALUES(waiting_id,reward_id,actor_id,0,now());
@@ -87,10 +98,12 @@ BEGIN
      END LOOP;
    END LOOP;
  END IF;
- SELECT coalesce(array_agg(threshold_minutes ORDER BY threshold_minutes),'{}') INTO claimed FROM mu_plugins.play_claim
+ SELECT coalesce(array_agg(threshold_minutes ORDER BY threshold_minutes),'{}'),
+   coalesce(jsonb_object_agg(threshold_minutes,quantity) FILTER (WHERE threshold_minutes<600),'{}'::jsonb)
+ INTO claimed,claimed_quantities FROM mu_plugins.play_claim
  WHERE account_id=owner_id AND ((threshold_minutes<600 AND period_start=today) OR (threshold_minutes=600 AND period_start=monday));
  SELECT zen_box INTO box FROM mu_plugins.login_reward WHERE account_id=owner_id AND login_reward.step=1 AND character_id=actor_id;
- RETURN jsonb_build_object('daily',daily,'weekly',weekly,'claimed',claimed,'result',result,'day',today,
+ RETURN jsonb_build_object('daily',daily,'weekly',weekly,'dailyMultiplier',daily_multiplier,'claimedQuantities',claimed_quantities,'claimed',claimed,'result',result,'day',today,
    'loginDays',done,'loginReady',done<7 AND last_login IS DISTINCT FROM today,'zenBox',box,
    'pending',coalesce((SELECT jsonb_agg(w."Id") FROM data."WaitingItem" w
       JOIN data."Item" i ON i."Id"=w."ItemId" WHERE w."CharacterId"=actor_id AND i."ItemStorageId" IS NULL

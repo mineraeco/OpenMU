@@ -52,6 +52,39 @@ $$;
 REVOKE ALL ON FUNCTION mu_plugins.welcome_bronze() FROM PUBLIC;
 CREATE OR REPLACE TRIGGER welcome_bronze AFTER INSERT ON data."Account"
  FOR EACH ROW EXECUTE FUNCTION mu_plugins.welcome_bronze();
+
+-- Grant the same four base classes to existing accounts and to every new signup.
+CREATE OR REPLACE VIEW mu_plugins.starting_character_classes AS
+SELECT c."Id" FROM config."CharacterClass" c
+WHERE c."GameConfigurationId" IN (SELECT "GameConfigurationId" FROM config."AttributeDefinition"
+                                  WHERE "Id"='195474d6-59a2-4033-9c30-8628ecc0097e')
+  AND c."IsActive" AND c."CanGetCreated" AND c."Number" IN (12,16,20,24);
+
+WITH changed AS (
+ UPDATE config."CharacterClass" SET "LevelRequirementByCreation"=0
+ WHERE "Id" IN (SELECT "Id" FROM mu_plugins.starting_character_classes)
+   AND "LevelRequirementByCreation"<>0 RETURNING 1
+) INSERT INTO changed_data SELECT * FROM changed;
+
+CREATE OR REPLACE FUNCTION mu_plugins.unlock_starting_classes() RETURNS trigger LANGUAGE plpgsql
+SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+ INSERT INTO data."AccountCharacterClass" ("AccountId","CharacterClassId")
+ SELECT a."Id", c."Id" FROM data."Account" a CROSS JOIN mu_plugins.starting_character_classes c
+ WHERE a."Id"=NEW."Id" ON CONFLICT DO NOTHING;
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION mu_plugins.unlock_starting_classes() FROM PUBLIC;
+-- Account importers may already provide unlocks in the same transaction.
+DROP TRIGGER IF EXISTS unlock_starting_classes ON data."Account";
+CREATE CONSTRAINT TRIGGER unlock_starting_classes AFTER INSERT ON data."Account"
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION mu_plugins.unlock_starting_classes();
+
+INSERT INTO data."AccountCharacterClass" ("AccountId","CharacterClassId")
+SELECT a."Id",c."Id" FROM data."Account" a CROSS JOIN mu_plugins.starting_character_classes c
+ON CONFLICT DO NOTHING;
+
 SELECT (EXISTS(SELECT FROM changed_data) OR EXISTS(SELECT FROM previous_rules r JOIN config."PlugInConfiguration" p USING ("Id")
  WHERE r."IsActive" IS DISTINCT FROM p."IsActive" OR r.rules IS DISTINCT FROM p."CustomConfiguration"::jsonb))::int;
 

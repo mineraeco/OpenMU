@@ -692,6 +692,29 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     protected virtual bool IsPlayerStoreOpeningAfterEnterSupported => true;
 
     /// <summary>
+    /// Creates an offline actor from detached character data for combat calculations.
+    /// The caller owns the actor and its isolated game context.
+    /// </summary>
+    /// <param name="context">The isolated game context.</param>
+    /// <param name="account">The detached account.</param>
+    /// <param name="character">The detached character and equipped items.</param>
+    /// <returns>The initialized actor.</returns>
+    public static Player CreateCombatPreview(IGameContext context, Account account, Character character)
+    {
+        var player = new Player(context) { Account = account, _selectedCharacter = character };
+        player.AddMissingStatAttributes();
+        var attributes = new ItemAwareAttributeSystem(account, character, context.Configuration);
+        player.Attributes = attributes;
+        player._accountAttributeGrantPowerUps.Apply(account, attributes);
+        player._storages.CreateForCharacter(character);
+        player.SkillList = new SkillList(player);
+        attributes[Stats.CurrentHealth] = attributes[Stats.MaximumHealth];
+        attributes[Stats.CurrentShield] = attributes[Stats.MaximumShield];
+        attributes[Stats.CurrentMana] = attributes[Stats.MaximumMana];
+        return player;
+    }
+
+    /// <summary>
     /// Sets the account of the player after a successful login and notifies the subscribers
     /// of <see cref="PlayerLoggedIn"/>.
     /// </summary>
