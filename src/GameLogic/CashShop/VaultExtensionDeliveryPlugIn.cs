@@ -5,7 +5,6 @@
 namespace MUnique.OpenMU.GameLogic.CashShop;
 
 using System.Runtime.InteropServices;
-using MUnique.OpenMU.GameLogic.PlugIns;
 using MUnique.OpenMU.GameLogic.Views.CashShop;
 using MUnique.OpenMU.PlugIns;
 
@@ -15,7 +14,7 @@ using MUnique.OpenMU.PlugIns;
 [PlugIn]
 [Display(Name = nameof(PlugInResources.VaultExtensionDeliveryPlugIn_Name), Description = nameof(PlugInResources.VaultExtensionDeliveryPlugIn_Description), ResourceType = typeof(PlugInResources))]
 [Guid("1F7F1A32-63DE-429D-96A5-2EEB1B0F2B5B")]
-public class VaultExtensionDeliveryPlugIn : ICashShopProductDeliveryPlugIn
+public class VaultExtensionDeliveryPlugIn : IImmediateCashShopDelivery
 {
     /// <summary>
     /// The item of the Vault Expansion Certificate.
@@ -39,6 +38,9 @@ public class VaultExtensionDeliveryPlugIn : ICashShopProductDeliveryPlugIn
         account.IsVaultExtended = true;
         return ValueTask.FromResult(CashShopUseResult.Success);
     }
+
+    /// <inheritdoc />
+    public void RevertDelivery(Player player) => player.Account!.IsVaultExtended = false;
 
     /// <inheritdoc />
     public ValueTask DeliveredAsync(Player player, CashShopProduct product)

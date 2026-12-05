@@ -253,9 +253,7 @@ databases get them with the configuration update *Add crafting talismans*.
 
 ### Special items
 
-Some items aren't put into the inventory. A plugin applies them when the player
-uses them from the storage, and each of them can be deactivated and configured
-on the **Plugins** page:
+The following plugins apply account or character benefits. Administrators manage them on the **Plugins** page.
 
 | Plugin | Item | Effect |
 |---|---|---|
@@ -264,9 +262,9 @@ on the **Plugins** page:
 | Cash shop: Summoner Character Card | Summoner Character Card | lets the account create Summoners |
 | Cash shop: Rage Fighter Character Card | Rage Fighter Character Card | lets the account create Rage Fighters |
 
-An item can't be used when its effect is already applied, for example when the
-vault is already extended; it stays in the storage then. A new inventory
-extension can be used after selecting the character again.
+Buying a Magic Backpack immediately unlocks 32 inventory slots on the character making the purchase. Switch characters to expand another inventory. The Vault Expansion Certificate immediately unlocks 120 shared vault slots once per account. The browser shop shows the remaining purchases for each product and disables buying at zero.
+
+Backpacks previously bought into shop storage can still be claimed by any character on the account with space for another expansion. A stored vault certificate reserves the account’s expansion until claimed. Character cards still take effect on collection.
 
 The plugin *UnlockSummonerAtLevel1* unlocks the Summoner for every account,
 which makes the Summoner Character Card useless. Deactivate that plugin if you

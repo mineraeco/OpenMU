@@ -50,6 +50,11 @@ public class CashShopActions
     {
         var isAllowed = IsAllowedToUse(player);
         player.IsCashShopOpen = isAllowed;
+        if (isAllowed)
+        {
+            await ShowExpansionsAsync(player).ConfigureAwait(false);
+        }
+
         await player.InvokeViewPlugInAsync<ICashShopViewPlugIn>(p => p.ShowOpenResultAsync(isAllowed)).ConfigureAwait(false);
     }
 
@@ -257,6 +262,11 @@ public class CashShopActions
         if (delivery is not null && deliveredProduct is not null)
         {
             await delivery.DeliveredAsync(player, deliveredProduct).ConfigureAwait(false);
+            if (delivery is IImmediateCashShopDelivery)
+            {
+                await ShowExpansionsAsync(player).ConfigureAwait(false);
+            }
+
             player.Logger.LogInformation("Player {player} used the cash shop storage item with the price option {priceSequence}.", player, priceSequence);
         }
 
@@ -290,6 +300,8 @@ public class CashShopActions
         CashShopPackage? boughtPackage = null;
         IReadOnlyCollection<CashShopProduct> boughtProducts = [];
         var paidPrice = 0;
+        var immediate = new List<(CashShopProduct Product, IImmediateCashShopDelivery Delivery)>();
+        var stored = new List<CashShopProduct>();
         var result = await player.RunPersistenceExclusiveAsync(async () =>
         {
             var package = configuration.Packages.FirstOrDefault(p => p.PackageSequence == packageSequence);
@@ -308,20 +320,44 @@ public class CashShopActions
                 return PurchaseResult.InvalidPriceOption;
             }
 
-            if (!package.IsForSale || products.Any(product => !CashShopProductDelivery.CanDeliver(player.GameContext, product)))
+            if (!package.IsForSale)
             {
                 return PurchaseResult.NotForSale;
             }
 
-            if (initializeGift is not null && !package.IsGiftable)
+            foreach (var product in products)
+            {
+                var strategy = CashShopProductDelivery.GetDelivery(player.GameContext, product);
+                if (strategy is null)
+                {
+                    return PurchaseResult.NotForSale;
+                }
+
+                if (strategy is IImmediateCashShopDelivery delivery)
+                {
+                    immediate.Add((product, delivery));
+                }
+                else
+                {
+                    stored.Add(product);
+                }
+            }
+
+            if (immediate.Any(entry => entry.Delivery is VaultExtensionDeliveryPlugIn)
+                && await HasStoredVaultCertificateAsync(player, account, configuration).ConfigureAwait(false))
+            {
+                return PurchaseResult.RefusedByPlugIn;
+            }
+
+            if (initializeGift is not null && (!package.IsGiftable || immediate.Count > 0))
             {
                 return PurchaseResult.NotGiftable;
             }
 
-            if (CashShopFeaturePlugIn.GetSettings(player.GameContext) is { MaximumStorageItems: > 0 } settings)
+            if (stored.Count > 0 && CashShopFeaturePlugIn.GetSettings(player.GameContext) is { MaximumStorageItems: > 0 } settings)
             {
                 var storedItems = await player.PersistenceContext.GetCashShopStorageItemsAsync(storageAccountId).ConfigureAwait(false);
-                if (storedItems.Count + products.Count > settings.MaximumStorageItems)
+                if (storedItems.Count + stored.Count > settings.MaximumStorageItems)
                 {
                     return PurchaseResult.StorageFull;
                 }
@@ -344,9 +380,23 @@ public class CashShopActions
                 return PurchaseResult.NotEnoughCoins;
             }
 
+            for (var index = 0; index < immediate.Count; index++)
+            {
+                var (product, delivery) = immediate[index];
+                if (await delivery.DeliverAsync(player, product).ConfigureAwait(false) != CashShopUseResult.Success)
+                {
+                    for (var applied = index - 1; applied >= 0; applied--)
+                    {
+                        immediate[applied].Delivery.RevertDelivery(player);
+                    }
+
+                    return PurchaseResult.RefusedByPlugIn;
+                }
+            }
+
             account.SetCashShopCoins(package.CoinType, coins - price);
-            var storageItems = new List<CashShopStorageItem>(products.Count);
-            foreach (var product in products)
+            var storageItems = new List<CashShopStorageItem>(stored.Count);
+            foreach (var product in stored)
             {
                 var storageItem = player.PersistenceContext.CreateNew<CashShopStorageItem>();
                 storageItem.AccountId = storageAccountId;
@@ -365,6 +415,11 @@ public class CashShopActions
                 return PurchaseResult.Success;
             }
 
+            foreach (var entry in immediate)
+            {
+                entry.Delivery.RevertDelivery(player);
+            }
+
             account.SetCashShopCoins(package.CoinType, coins);
             foreach (var storageItem in storageItems)
             {
@@ -374,6 +429,16 @@ public class CashShopActions
             return PurchaseResult.SaveFailed;
         }).ConfigureAwait(false);
 
+        if (result == PurchaseResult.Success && immediate.Count > 0)
+        {
+            foreach (var (product, delivery) in immediate)
+            {
+                await delivery.DeliveredAsync(player, product).ConfigureAwait(false);
+            }
+
+            await ShowExpansionsAsync(player).ConfigureAwait(false);
+        }
+
         if (boughtPackage is not null
             && player.GameContext.PlugInManager.GetPlugInPoint<ICashShopPackageBoughtPlugIn>() is { } boughtPlugIns)
         {
@@ -381,6 +446,30 @@ public class CashShopActions
         }
 
         return result;
+    }
+
+    private static ValueTask ShowExpansionsAsync(Player player) =>
+        player.InvokeViewPlugInAsync<ICashShopExpansionViewPlugIn>(async view =>
+        {
+            if (player.SelectedCharacter is not { } character || player.Account is not { } account
+                || player.GameContext.Configuration.CashShopConfiguration is not { } configuration)
+            {
+                return;
+            }
+
+            var backpack = player.GameContext.PlugInManager.GetStrategy<ItemIdentifier, ICashShopProductDeliveryPlugIn>(InventoryExtensionDeliveryPlugIn.MagicBackpack) as InventoryExtensionDeliveryPlugIn;
+            var stored = !account.IsVaultExtended && await player.RunPersistenceExclusiveAsync(
+                () => HasStoredVaultCertificateAsync(player, account, configuration)).ConfigureAwait(false);
+            await view.ShowExpansionsAsync(character.InventoryExtensions, backpack?.MaximumExtensions ?? 0, account.IsVaultExtended, stored).ConfigureAwait(false);
+        });
+
+    private static async ValueTask<bool> HasStoredVaultCertificateAsync(Player player, Account account, CashShopConfiguration configuration)
+    {
+        var storage = await GetStorageItemsAsync(player, account).ConfigureAwait(false);
+        return storage.Count > 0 && configuration.Packages.SelectMany(package => package.Products)
+            .Any(product => product.ItemDefinition is { } item
+                            && new ItemIdentifier(item.Number, item.Group) == VaultExtensionDeliveryPlugIn.VaultExpansionCertificate
+                            && storage.Any(entry => entry.ProductSequence == product.ProductSequence && entry.PriceSequence == product.PriceSequence));
     }
 
     /// <summary>

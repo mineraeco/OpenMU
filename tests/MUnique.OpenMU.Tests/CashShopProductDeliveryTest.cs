@@ -136,6 +136,85 @@ public class CashShopProductDeliveryTest
     }
 
     /// <summary>
+    /// Two purchases competing for the last extension charge once. A previously stored backpack
+    /// stays available for another character on the account.
+    /// </summary>
+    [Test]
+    public async Task PurchaseActivatesOnlyTheBuyingCharactersRemainingBackpacksAsync()
+    {
+        var player = await this.CreatePlayerAsync().ConfigureAwait(false);
+        player.GameContext.PlugInManager.RegisterPlugIn<ICashShopProductDeliveryPlugIn, InventoryExtensionDeliveryPlugIn>();
+        player.SelectedCharacter!.InventoryExtensions = 3;
+        player.Account!.WCoinC = 100;
+        await AddStorageItemAsync(player, MagicBackpackPrice).ConfigureAwait(false);
+
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => this._actions.BuyAsync(player, MagicBackpackPrice, 0, CashShopCoinType.WCoinC).AsTask())).ConfigureAwait(false);
+        Assert.That(player.SelectedCharacter.InventoryExtensions, Is.EqualTo(4));
+        Assert.That(player.Account.WCoinC, Is.EqualTo(80));
+        Assert.That(await GetStorageItemsAsync(player).ConfigureAwait(false), Has.Count.EqualTo(1));
+        GetView(player).Verify(v => v.ShowBuyResultAsync(CashShopBuyResult.Success), Times.Once);
+        await this._actions.UseStorageItemAsync(player, 0, MagicBackpackPrice).ConfigureAwait(false);
+        Assert.That(await GetStorageItemsAsync(player).ConfigureAwait(false), Has.Count.EqualTo(1));
+
+        var firstCharacter = player.SelectedCharacter;
+        await player.SetSelectedCharacterAsync(null).ConfigureAwait(false);
+        await player.SetSelectedCharacterAsync(PlayerTestHelper.CreateCharacter(player.GameContext)).ConfigureAwait(false);
+        await this._actions.OpenAsync(player).ConfigureAwait(false);
+        await this._actions.UseStorageItemAsync(player, 0, MagicBackpackPrice).ConfigureAwait(false);
+        await this._actions.BuyAsync(player, MagicBackpackPrice, 0, CashShopCoinType.WCoinC).ConfigureAwait(false);
+        Assert.That(firstCharacter.InventoryExtensions, Is.EqualTo(4));
+        Assert.That(player.SelectedCharacter!.InventoryExtensions, Is.EqualTo(2));
+        Assert.That(player.Account.WCoinC, Is.EqualTo(60));
+        Assert.That(await GetStorageItemsAsync(player).ConfigureAwait(false), Is.Empty);
+    }
+
+    /// <summary>Failed saves roll back both the entitlement and its payment.</summary>
+    [TestCase(MagicBackpackPrice)]
+    [TestCase(VaultCertificatePrice)]
+    public async Task ExpansionPurchaseIsRolledBackOnSaveFailureAsync(int product)
+    {
+        var player = await this.CreatePlayerAsync().ConfigureAwait(false);
+        player.GameContext.PlugInManager.RegisterPlugIn<ICashShopProductDeliveryPlugIn, InventoryExtensionDeliveryPlugIn>();
+        player.GameContext.PlugInManager.RegisterPlugIn<ICashShopProductDeliveryPlugIn, VaultExtensionDeliveryPlugIn>();
+        player.Account!.WCoinC = 100;
+        CashShopActionsTest.SaveFailingContext.Install(player, () => true);
+
+        await this._actions.BuyAsync(player, product, 0, CashShopCoinType.WCoinC).ConfigureAwait(false);
+        Assert.That(player.SelectedCharacter!.InventoryExtensions, Is.Zero);
+        Assert.That(player.Account.IsVaultExtended, Is.False);
+        Assert.That(player.Account.WCoinC, Is.EqualTo(100));
+        GetView(player).Verify(v => v.ShowBuyResultAsync(CashShopBuyResult.SaveFailed), Times.Once);
+    }
+
+    /// <summary>
+    /// A stored certificate reserves the single account expansion. A fresh purchase activates it immediately.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task VaultPurchaseHonorsStoredAndAppliedCertificatesAsync(bool hasStoredCertificate)
+    {
+        var player = await this.CreatePlayerAsync().ConfigureAwait(false);
+        player.GameContext.PlugInManager.RegisterPlugIn<ICashShopProductDeliveryPlugIn, VaultExtensionDeliveryPlugIn>();
+        player.Account!.WCoinC = 100;
+        if (hasStoredCertificate)
+        {
+            await AddStorageItemAsync(player, VaultCertificatePrice).ConfigureAwait(false);
+            await this._actions.BuyAsync(player, VaultCertificatePrice, 0, CashShopCoinType.WCoinC).ConfigureAwait(false);
+            Assert.That(player.Account.IsVaultExtended, Is.False);
+            await this._actions.UseStorageItemAsync(player, 0, VaultCertificatePrice).ConfigureAwait(false);
+        }
+        else
+        {
+            await this._actions.BuyAsync(player, VaultCertificatePrice, 0, CashShopCoinType.WCoinC).ConfigureAwait(false);
+        }
+
+        await this._actions.BuyAsync(player, VaultCertificatePrice, 0, CashShopCoinType.WCoinC).ConfigureAwait(false);
+        Assert.That(player.Account.IsVaultExtended, Is.True);
+        Assert.That(player.Account.WCoinC, Is.EqualTo(hasStoredCertificate ? 100 : 90));
+        Assert.That(await GetStorageItemsAsync(player).ConfigureAwait(false), Is.Empty);
+    }
+
+    /// <summary>
     /// Tests that a character card unlocks its character class, and that a second card can't be used then.
     /// </summary>
     [Test]

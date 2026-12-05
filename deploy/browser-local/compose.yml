@@ -39,6 +39,7 @@ services:
       context: ${MU_CLIENT_DIR:-../../../OpenMu-Client-Babylon}/openmu
       args:
         OPENMU_IMAGE: openmu-local-base
+        SHOP_EXPANSIONS: "true"
         WORLD_EVENT_SCHEDULE: "true"
         BOSS_REWARDS: "true"
         AUTO_PARTY: "true"

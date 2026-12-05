@@ -209,9 +209,7 @@ Built-in delivery plugins, active by default:
 | `SummonerCharacterCardDeliveryPlugIn` | Summoner Character Card (14/91) | unlocks the Summoner class | it's unlocked or not configured |
 | `RageFighterCharacterCardDeliveryPlugIn` | Rage Fighter Character Card (14/169) | unlocks the Rage Fighter class | it's unlocked or not configured |
 
-The client learns the inventory extensions, and the server builds the inventory,
-when the character enters the world, so a new extension can be used after
-selecting the character again; the player is told so. The plugin
+The two expansion strategies implement `IImmediateCashShopDelivery`. The buying character's extension or the account's vault flag is saved together with the debit. A failed purchase rolls back delivery. Existing storage items still use the claim flow and a pending vault certificate blocks a duplicate purchase. The browser receives the absolute expansion counts when the shop opens and after a purchase or claim. The plugin
 `UnlockSummonerAtLevel1` unlocks the Summoner for every account, so the
 Summoner card only makes sense when that plugin is deactivated.
 
