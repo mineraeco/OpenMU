@@ -17,7 +17,7 @@ WITH changed AS (
 ) INSERT INTO changed_world SELECT * FROM changed;
 
 -- A vault keeper (Safety Guardian, 240) in the Kanturu refinery, next to Elpis (77,177 on map 39),
--- at the foot of the refinery pillar, beside her and above the stairs the players come up.
+-- right of the refinery pillar at 81,180, where the owner asked for it (placed at 79,175, then 81,177).
 WITH placement AS (
  SELECT md5(concat_ws('/', 'mekkamu/refinery-vault', m."Id"))::uuid AS id, m."Id" AS map_id, npc."Id" AS npc_id
  FROM config."GameMapDefinition" m
@@ -26,7 +26,7 @@ WITH placement AS (
 ), changed AS (
  INSERT INTO config."MonsterSpawnArea" AS spawn (
    "Id","GameMapId","MonsterDefinitionId","X1","Y1","X2","Y2","Direction","Quantity","SpawnTrigger","WaveNumber")
- SELECT p.id,p.map_id,p.npc_id,79,175,79,175,3,1,0,0 FROM placement p
+ SELECT p.id,p.map_id,p.npc_id,81,180,81,180,3,1,0,0 FROM placement p
  ON CONFLICT ("Id") DO UPDATE SET ("X1","Y1","X2","Y2","Direction")=
    (excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
  WHERE (spawn."X1",spawn."Y1",spawn."X2",spawn."Y2",spawn."Direction") IS DISTINCT FROM
@@ -44,6 +44,46 @@ WITH wanted(attribute_id, value) AS (
  FROM wanted w
  WHERE a."DefinitionId"=w.attribute_id AND a."CharacterClassId" IS NULL
    AND a."GameConfigurationId" IN (SELECT id FROM mekka_config) AND a."Value" IS DISTINCT FROM w.value
+ RETURNING 1
+) INSERT INTO changed_world SELECT * FROM changed;
+
+-- Elpis' Gemstone Refinery (crafting 33): 80% as before, and a fee of 1,000,000 zen per Gemstone (the
+-- official guide asks 50,000; the owner raised it). The client shows the same numbers (ELPIS_REFINERY in economy.ts).
+WITH changed AS (
+ UPDATE config."SimpleCraftingSettings" s SET "SuccessPercent"=80,"Money"=1000000
+ FROM config."ItemCrafting" c, config."MonsterDefinition" npc
+ WHERE c."SimpleCraftingSettingsId"=s."Id" AND npc."Id"=c."MonsterDefinitionId" AND c."Number"=33
+   AND npc."Number"=368 AND npc."GameConfigurationId" IN (SELECT id FROM mekka_config)
+   AND (s."SuccessPercent",s."Money") IS DISTINCT FROM (80,1000000)
+ RETURNING 1
+) INSERT INTO changed_world SELECT * FROM changed;
+
+-- Lumen the Barmaid (255) also sells a Gemstone (slot 80) and a Jewel of Guardian (slot 81), free cells
+-- of her store's eleventh row, so the refinery and the harmony items are easy to test.
+WITH wanted(slot, item_group, item_number) AS (VALUES (80, 14, 41), (81, 14, 31)
+), changed AS (
+ INSERT INTO data."Item" ("Id","ItemStorageId","DefinitionId","ItemSlot","Durability","Level","HasSkill","SocketCount")
+ SELECT md5(concat_ws('/', 'mekkamu/lumen-store', npc."Id", w.slot))::uuid, npc."MerchantStoreId", d."Id", w.slot, 1, 0, false, 0
+ FROM wanted w
+ JOIN config."MonsterDefinition" npc ON npc."Number"=255 AND npc."GameConfigurationId" IN (SELECT id FROM mekka_config)
+ JOIN config."ItemDefinition" d ON d."GameConfigurationId"=npc."GameConfigurationId" AND d."Group"=w.item_group AND d."Number"=w.item_number
+ WHERE npc."MerchantStoreId" IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM data."Item" i WHERE i."ItemStorageId"=npc."MerchantStoreId" AND i."ItemSlot"=w.slot)
+ ON CONFLICT ("Id") DO NOTHING
+ RETURNING 1
+) INSERT INTO changed_world SELECT * FROM changed;
+
+-- Kalima 7 (map 36) drops the Jewel of Guardian like Land of Trials (map 31): the same group, 0.1%.
+WITH changed AS (
+ INSERT INTO config."GameMapDefinitionDropItemGroup" ("GameMapDefinitionId","DropItemGroupId")
+ SELECT kalima."Id", l."DropItemGroupId"
+ FROM config."GameMapDefinition" trials
+ JOIN config."GameMapDefinitionDropItemGroup" l ON l."GameMapDefinitionId"=trials."Id"
+ JOIN config."DropItemGroupItemDefinition" x ON x."DropItemGroupId"=l."DropItemGroupId"
+ JOIN config."ItemDefinition" d ON d."Id"=x."ItemDefinitionId" AND d."Group"=14 AND d."Number"=31
+ JOIN config."GameMapDefinition" kalima ON kalima."GameConfigurationId"=trials."GameConfigurationId" AND kalima."Number"=36
+ WHERE trials."Number"=31 AND trials."GameConfigurationId" IN (SELECT id FROM mekka_config)
+ ON CONFLICT DO NOTHING
  RETURNING 1
 ) INSERT INTO changed_world SELECT * FROM changed;
 
