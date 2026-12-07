@@ -9,7 +9,9 @@ namespace MUnique.OpenMU.Web.AdminPanel.API
     using Microsoft.AspNetCore.Authorization;
     using Microsoft.AspNetCore.Mvc;
     using MUnique.OpenMU.GameLogic;
+    using MUnique.OpenMU.GameLogic.Bots;
     using MUnique.OpenMU.GameLogic.NPC;
+    using MUnique.OpenMU.GameLogic.Offline;
     using MUnique.OpenMU.GameLogic.PlugIns.PeriodicTasks;
     using MUnique.OpenMU.GameLogic.Raklion;
     using MUnique.OpenMU.GameServer;
@@ -181,7 +183,17 @@ namespace MUnique.OpenMU.Web.AdminPanel.API
                 .Any(monster => monster.Definition.Number == monsterNumber && monster.IsAlive);
         }
 
+        /// <summary>
+        /// Counts the connected players and the characters which level offline (<c>/offlevel</c>), as
+        /// their owners keep playing them; bots aren't players.
+        /// </summary>
         private static bool IsPlaying(Player player)
-            => player is RemotePlayer { HasActiveConnection: true, SelectedCharacter: not null } && player.PlayerState.CurrentState.IsLoggedIn();
+            => player switch
+            {
+                BotPlayer => false,
+                OfflinePlayer { SelectedCharacter: not null } => player.PlayerState.CurrentState.IsLoggedIn(),
+                RemotePlayer { HasActiveConnection: true, SelectedCharacter: not null } => player.PlayerState.CurrentState.IsLoggedIn(),
+                _ => false,
+            };
     }
 }
