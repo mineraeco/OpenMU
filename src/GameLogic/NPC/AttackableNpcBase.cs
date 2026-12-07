@@ -247,11 +247,6 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
             }
 
             await player.InvokeViewPlugInAsync<IShowHitPlugIn>(p => p.ShowHitAsync(this, hitInfo)).ConfigureAwait(false);
-            if (killed)
-            {
-                await this.ShowHitToPartyAsync(player, hitInfo).ConfigureAwait(false);
-            }
-
             player.GameContext.PlugInManager.GetPlugInPoint<IAttackableGotHitPlugIn>()?.AttackableGotHit(this, attacker, hitInfo);
             player.GameContext.PlugInManager.GetPlugInPoint<IAttackableGotHitWithSkillPlugIn>()?.AttackableGotHit(this, attacker, hitInfo, skill);
         }
@@ -260,6 +255,12 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
         {
             this.LastDeath = new DeathInformation(attacker.Id, attacker.GetName(), hitInfo, skill?.Number ?? 0);
             await this.OnDeathAsync(attacker).ConfigureAwait(false);
+            if (player is not null)
+            {
+                // After the kill packet: the party's clients tell this hit from their own by it.
+                await this.ShowHitToPartyAsync(player, hitInfo).ConfigureAwait(false);
+            }
+
             this.Died?.Invoke(this, this.LastDeath);
             if (!this.ShouldRespawn)
             {
@@ -541,6 +542,8 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
     /// <remarks>
     /// The original client only shows the damage of the own hits, so a monster which the party kills
     /// disappears for the others without any damage number. MekkaMU shows them the last hit.
+    /// It is sent after the kill packet, so that their clients only show it and never count it as
+    /// their own damage: the season 6 hit packet carries nothing else which tells them apart.
     /// </remarks>
     private async ValueTask ShowHitToPartyAsync(Player player, HitInfo hitInfo)
     {
