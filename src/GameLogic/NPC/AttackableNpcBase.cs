@@ -247,6 +247,11 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
             }
 
             await player.InvokeViewPlugInAsync<IShowHitPlugIn>(p => p.ShowHitAsync(this, hitInfo)).ConfigureAwait(false);
+            if (killed)
+            {
+                await this.ShowHitToPartyAsync(player, hitInfo).ConfigureAwait(false);
+            }
+
             player.GameContext.PlugInManager.GetPlugInPoint<IAttackableGotHitPlugIn>()?.AttackableGotHit(this, attacker, hitInfo);
             player.GameContext.PlugInManager.GetPlugInPoint<IAttackableGotHitWithSkillPlugIn>()?.AttackableGotHit(this, attacker, hitInfo, skill);
         }
@@ -525,6 +530,32 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
         catch (Exception ex)
         {
             player.Logger.LogDebug(ex, "Dropping an item failed after killing '{this}': {ex}", this, ex);
+        }
+    }
+
+    /// <summary>
+    /// Shows the killing hit to the party members of the attacking player who see this NPC.
+    /// </summary>
+    /// <param name="player">The attacking player, who already got the hit.</param>
+    /// <param name="hitInfo">The hit information.</param>
+    /// <remarks>
+    /// The original client only shows the damage of the own hits, so a monster which the party kills
+    /// disappears for the others without any damage number. MekkaMU shows them the last hit.
+    /// </remarks>
+    private async ValueTask ShowHitToPartyAsync(Player player, HitInfo hitInfo)
+    {
+        if (player.Party?.PartyList is not { Count: > 1 } members)
+        {
+            return;
+        }
+
+        using var readerLock = await this.ObserverLock.ReaderLockAsync().ConfigureAwait(false);
+        foreach (var member in members)
+        {
+            if (member != player && member is Player partyMember && this.Observers.Contains(partyMember))
+            {
+                await partyMember.InvokeViewPlugInAsync<IShowHitPlugIn>(p => p.ShowHitAsync(this, hitInfo)).ConfigureAwait(false);
+            }
         }
     }
 }
