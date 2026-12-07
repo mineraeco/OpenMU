@@ -1,4 +1,4 @@
-// <copyright file="Party.cs" company="MUnique">
+﻿// <copyright file="Party.cs" company="MUnique">
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 // </copyright>
 
@@ -35,6 +35,11 @@ public sealed class Party : AsyncDisposable
     private CancellationTokenSource? _healthUpdateCts;
 
     private IPartyMember[] _partyMembers = [];
+
+    /// <summary>
+    /// The map of each member at the last health update, to send the party list again when one changes the map.
+    /// </summary>
+    private int[] _memberMaps = [];
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Party"/> class.
@@ -616,6 +621,36 @@ public sealed class Party : AsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Determines whether a member changed the map since the last call. The party list carries each member's map,
+    /// but is otherwise only sent when the members change.
+    /// </summary>
+    /// <returns><c>true</c>, if a member is on another map than at the last call.</returns>
+    private bool HaveMembersChangedMaps()
+    {
+        var members = this._partyMembers;
+        var changed = false;
+        if (this._memberMaps.Length != members.Length)
+        {
+            // Joining and leaving members already send the list.
+            this._memberMaps = new int[members.Length];
+        }
+        else
+        {
+            for (var i = 0; i < members.Length; i++)
+            {
+                changed |= this._memberMaps[i] != (members[i].CurrentMap?.MapId ?? -1);
+            }
+        }
+
+        for (var i = 0; i < members.Length; i++)
+        {
+            this._memberMaps[i] = members[i].CurrentMap?.MapId ?? -1;
+        }
+
+        return changed;
+    }
+
     private async Task HealthUpdateLoopAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(this._healthUpdateInterval);
@@ -625,6 +660,11 @@ public sealed class Party : AsyncDisposable
             {
                 try
                 {
+                    if (this.HaveMembersChangedMaps())
+                    {
+                        await this.SendPartyListAsync().ConfigureAwait(false);
+                    }
+
                     foreach (var member in this._partyMembers)
                     {
                         var plugIn = member.ViewPlugIns.GetPlugIn<IPartyHealthViewPlugIn>();
