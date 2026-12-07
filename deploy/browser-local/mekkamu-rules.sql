@@ -144,4 +144,27 @@ DO $$ BEGIN
 END $$;
 GRANT USAGE ON SCHEMA mu_plugins TO vip_fulfillment;
 GRANT EXECUTE ON FUNCTION mu_plugins.redeem_vip(text,uuid,int) TO vip_fulfillment;
+
+-- An upgrade during a paid period: the difference between the two tiers until the period ends.
+-- Grants add together, so the extra grant lifts the running tier and expires with the period; passes
+-- queued after it keep their own tier. The price (the difference for the days left) was checked by the
+-- checkout, which also took period_end from the running pass.
+CREATE OR REPLACE FUNCTION mu_plugins.upgrade_vip(payment text, owner_id uuid, purchased_tier int, from_tier int, period_end timestamptz)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE
+ vip_attribute constant uuid := '195474d6-59a2-4033-9c30-8628ecc0097e';
+ next_grant uuid := gen_random_uuid();
+BEGIN
+ IF purchased_tier IS NULL OR from_tier IS NULL OR from_tier NOT BETWEEN 1 AND 2 OR purchased_tier NOT BETWEEN from_tier+1 AND 3
+   OR payment IS NULL OR payment='' OR period_end IS NULL THEN RAISE EXCEPTION 'Invalid VIP upgrade'; END IF;
+ PERFORM 1 FROM data."Account" WHERE "Id"=owner_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Unknown VIP account'; END IF;
+ IF EXISTS (SELECT FROM mu_plugins.vip_payment WHERE session_id=payment) THEN RETURN; END IF;
+ INSERT INTO mu_plugins.vip_payment VALUES (payment,owner_id,purchased_tier,next_grant,LEAST(now(),period_end),period_end);
+ INSERT INTO data."AccountAttributeGrant" ("Id","AccountId","AttributeId","Value","ValidUntil")
+ VALUES (next_grant,owner_id,vip_attribute,purchased_tier-from_tier,period_end);
+END;
+$$;
+REVOKE ALL ON FUNCTION mu_plugins.upgrade_vip(text,uuid,int,int,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mu_plugins.upgrade_vip(text,uuid,int,int,timestamptz) TO vip_fulfillment;
 COMMIT;

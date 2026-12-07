@@ -1,4 +1,4 @@
-{"version":1,"directLogin":true,"settings":{"offlineHunt":true,"communityHud":true,"sharedMoveLevels":true,"wcoinOnlyShop":true,"vipMembership":true,"guildRecruitment":true,"masterSkillReset":true,"combatPowerRanking":true,"worldEventSchedule":true},
+{"version":1,"directLogin":true,"settings":{"retryLoginWhenConnected":true,"muHelperAfterReconnect":true,"offlineHunt":true,"communityHud":true,"sharedMoveLevels":true,"wcoinOnlyShop":true,"vipMembership":true,"guildRecruitment":true,"masterSkillReset":true,"combatPowerRanking":true,"worldEventSchedule":true},
  "arenaEntrances": [
     [16, 38, 1, 2],
     [16, 56, 1, 2],
