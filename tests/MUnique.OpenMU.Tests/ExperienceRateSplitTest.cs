@@ -200,6 +200,35 @@ public class ExperienceRateSplitTest
     }
 
     /// <summary>
+    /// Verifies that the class line bonus of the party is added to each member's rate instead of multiplying it:
+    /// with two class lines (each test player has its own class), a member with a rate of 3.6 gets 3.64, a member with 1 gets 1.04.
+    /// </summary>
+    [Test]
+    public async ValueTask PartyClassLineBonusIsAddedToTheRateAsync()
+    {
+        var context = this.CreateGameServerContext(
+            normalExperienceRate: 1.0f,
+            globalMasterExperienceRate: 1.0f,
+            maximumLevel: 400,
+            maximumMasterLevel: 200);
+        var boosted = await this.CreatePlayerAsync(context, level: 100, totalLevel: 100, isMasterClass: false).ConfigureAwait(false);
+        var plain = await this.CreatePlayerAsync(context, level: 100, totalLevel: 100, isMasterClass: false).ConfigureAwait(false);
+        boosted.Attributes!.AddElement(new SimpleElement(2.6f, AggregateType.AddRaw), Stats.ExperienceRate);
+        boosted.Attributes.AddElement(new SimpleElement(0.02f, AggregateType.AddRaw), Stats.PartyClassExperienceBonus);
+        var party = new Party(new PartyManager(5, new NullLogger<Party>()), 5, new NullLogger<Party>());
+        await party.AddAsync(boosted).ConfigureAwait(false);
+        await party.AddAsync(plain).ConfigureAwait(false);
+        await boosted.AddObserverAsync(plain).ConfigureAwait(false);
+
+        var shares = await party.DistributeExperienceAfterKillAsync(CreateKilledObject(level: 150).Object, boosted).ConfigureAwait(false);
+
+        var boostedShare = shares.First(s => s.Player == boosted).Experience;
+        var plainShare = shares.First(s => s.Player == plain).Experience;
+        Assert.That(plainShare, Is.GreaterThan(100));
+        Assert.That(boostedShare, Is.EqualTo(plainShare * 3.64 / 1.04).Within(4));
+    }
+
+    /// <summary>
     /// Verifies that the <see cref="IExperienceCalculationPlugIn"/>s are applied to the experience of
     /// each party member, as for a solo kill. Experience bonuses can be implemented as such a plugin.
     /// </summary>

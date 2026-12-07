@@ -55,15 +55,9 @@ internal static class PartyExperienceBonus
             return 1;
         }
 
-        var classBonus = ToDouble(attributes[Stats.PartyClassExperienceBonus]);
-        if (classBonus > 0)
+        if (ToDouble(attributes[Stats.PartyClassExperienceBonus]) > 0)
         {
-            var nearby = GetMembersInRange(members, killer, attributes[Stats.PartyExperienceBonusRange]);
-            if (nearby.Count >= MinimumBonusPartySize)
-            {
-                return 1 + (classBonus * CountClassLines(nearby));
-            }
-
+            // The class line bonus replaces the multipliers: it is added to each member's rate, see GetClassLineBonus.
             return 1;
         }
 
@@ -81,6 +75,35 @@ internal static class PartyExperienceBonus
         }
 
         return multiplier;
+    }
+
+    /// <summary>
+    /// Gets the class line bonus of the party: <see cref="Stats.PartyClassExperienceBonus"/> for each different class line
+    /// among the members within <see cref="Stats.PartyExperienceBonusRange"/> of the killer, when they are at least
+    /// <see cref="MinimumBonusPartySize"/>.
+    /// </summary>
+    /// <remarks>
+    /// The bonus is a share of the server's experience rate which is added to the rate of every member, after their own
+    /// multipliers (character, VIP): with a rate of 100 and two class lines, a member with 360 gets 364, not 360 × 1.04.
+    /// </remarks>
+    /// <param name="members">The party members which share the experience.</param>
+    /// <param name="killer">The member who killed.</param>
+    /// <returns>The bonus, e.g. <c>0.04</c> for two class lines, or <c>0</c>.</returns>
+    public static double GetClassLineBonus(IReadOnlyList<Player> members, ILocateable? killer)
+    {
+        if (members.Count < MinimumBonusPartySize || members[0].Attributes is not { } attributes)
+        {
+            return 0;
+        }
+
+        var classBonus = ToDouble(attributes[Stats.PartyClassExperienceBonus]);
+        if (!(classBonus > 0))
+        {
+            return 0;
+        }
+
+        var nearby = GetMembersInRange(members, killer, attributes[Stats.PartyExperienceBonusRange]);
+        return nearby.Count >= MinimumBonusPartySize ? classBonus * CountClassLines(nearby) : 0;
     }
 
     /// <summary>

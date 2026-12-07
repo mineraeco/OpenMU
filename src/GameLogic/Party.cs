@@ -420,7 +420,7 @@ public sealed class Party : AsyncDisposable
         return (int)totalBaseExperience;
     }
 
-    private static async ValueTask<int> AwardExperienceAsync(Player player, float perLevel, IAttackable killed)
+    private static async ValueTask<int> AwardExperienceAsync(Player player, float perLevel, double classLineBonus, IAttackable killed)
     {
         var attributes = player.Attributes!;
         var isAtMaxLevel = (short)attributes[Stats.Level] == player.GameContext.Configuration.MaximumLevel;
@@ -428,11 +428,9 @@ public sealed class Party : AsyncDisposable
 
         if (isAtMaxLevel && isMasterClass)
         {
-            var masterExperience = perLevel
-                                   * attributes[Stats.TotalLevel]
-                                   * player.GameContext.MasterExperienceRate
-                                   * attributes[Stats.MasterExperienceRate] * (1 + attributes[Stats.BonusExperienceRate]);
-            var exp = await ApplyExperienceCalculationPlugInsAsync(player, killed, true, masterExperience).ConfigureAwait(false);
+            var masterBase = perLevel * attributes[Stats.TotalLevel] * player.GameContext.MasterExperienceRate;
+            var masterExperience = masterBase * attributes[Stats.MasterExperienceRate] * (1 + attributes[Stats.BonusExperienceRate]);
+            var exp = await ApplyExperienceCalculationPlugInsAsync(player, killed, true, masterExperience, masterBase * classLineBonus).ConfigureAwait(false);
 
             await player.AddMasterExperienceAsync(exp, killed).ConfigureAwait(false);
             await NotifyGainedExperienceAsync(player, exp, killed, true).ConfigureAwait(false);
@@ -442,11 +440,9 @@ public sealed class Party : AsyncDisposable
         // The share is weighted by the total level, because the experience per level is calculated
         // by the sum of the total levels. Otherwise, a member with master levels which is still below
         // the maximum level (e.g. after a reset) would lose the share of its master levels.
-        var calculatedExperience = perLevel
-                                   * attributes[Stats.TotalLevel]
-                                   * player.GameContext.ExperienceRate
-                                   * attributes[Stats.ExperienceRate] * (1 + attributes[Stats.BonusExperienceRate]);
-        var normalExperience = await ApplyExperienceCalculationPlugInsAsync(player, killed, false, calculatedExperience).ConfigureAwait(false);
+        var normalBase = perLevel * attributes[Stats.TotalLevel] * player.GameContext.ExperienceRate;
+        var calculatedExperience = normalBase * attributes[Stats.ExperienceRate] * (1 + attributes[Stats.BonusExperienceRate]);
+        var normalExperience = await ApplyExperienceCalculationPlugInsAsync(player, killed, false, calculatedExperience, normalBase * classLineBonus).ConfigureAwait(false);
 
         if (!isAtMaxLevel)
         {
@@ -464,10 +460,13 @@ public sealed class Party : AsyncDisposable
     /// Lets the <see cref="IExperienceCalculationPlugIn"/>s modify the experience of a party member,
     /// as it's done for a solo kill (see <see cref="PlayerExperience.CalculateAfterKillAsync"/>).
     /// Otherwise, bonuses which are implemented as such a plugin would be lost in a party.
+    /// The class line bonus of the party (see <see cref="PartyExperienceBonus.GetClassLineBonus"/>) is added after
+    /// the VIP multiplier, so it raises every member's rate by the same amount.
     /// </summary>
-    private static async ValueTask<int> ApplyExperienceCalculationPlugInsAsync(Player player, IAttackable killed, bool isMasterExperience, double experience)
+    private static async ValueTask<int> ApplyExperienceCalculationPlugInsAsync(Player player, IAttackable killed, bool isMasterExperience, double experience, double partyExperience)
     {
         experience *= Resets.VipResetTier.For(player)?.ExperienceMultiplier ?? 1;
+        experience += partyExperience;
         if (player.GameContext.PlugInManager.GetPlugInPoint<IExperienceCalculationPlugIn>() is { } plugInPoint)
         {
             var args = new ExperienceCalculationArgs(killed, isMasterExperience, experience);
@@ -572,12 +571,13 @@ public sealed class Party : AsyncDisposable
         }
 
         var perLevel = CalculatePartyExperiencePerLevel(this._distributionList, killedObject, killer);
+        var classLineBonus = PartyExperienceBonus.GetClassLineBonus(this._distributionList, killer as ILocateable);
 
         // The shares are copied into their own list, because _distributionList is reused and cleared by the caller.
         var shares = new List<ExperienceShare>(this._distributionList.Count);
         foreach (var player in this._distributionList)
         {
-            var experience = await AwardExperienceAsync(player, perLevel, killedObject).ConfigureAwait(false);
+            var experience = await AwardExperienceAsync(player, perLevel, classLineBonus, killedObject).ConfigureAwait(false);
             shares.Add(new ExperienceShare(player, experience));
         }
 
