@@ -1087,4 +1087,13 @@ Inventarerweiterungen: {18}</value>
   <data name="LordsMixLimitReached" xml:space="preserve">
     <value>Das Limit des Lord's Mix ist erreicht; er kann im nächsten Zeitraum wieder verwendet werden.</value>
   </data>
+  <data name="OfflineLevelingNotInPlan" xml:space="preserve">
+    <value>Offline-Leveln gehört zu den VIP-Plänen. Dein Plan enthält keine Offline-Zeit.</value>
+  </data>
+  <data name="OfflineLevelingDailyLimitReached" xml:space="preserve">
+    <value>Dein Konto hat die heutige Offline-Zeit aufgebraucht. Sie beginnt um Mitternacht neu.</value>
+  </data>
+  <data name="OfflineLevelingTimeLeft" xml:space="preserve">
+    <value>Verbleibende Offline-Zeit heute: {0}h {1:00}min.</value>
+  </data>
 </root>

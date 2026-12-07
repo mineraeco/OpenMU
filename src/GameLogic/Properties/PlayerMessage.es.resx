@@ -1249,4 +1249,13 @@ Extensiones de inventario: {18}</value>
   <data name="TradeZenLimitReachedByPartner" xml:space="preserve">
     <value>Intercambio cancelado: {0} no puede recibir tanto zen, superaría el límite de zen.</value>
   </data>
+  <data name="OfflineLevelingNotInPlan" xml:space="preserve">
+    <value>Subir offline es parte de los planes VIP. Tu plan no tiene tiempo de subir offline.</value>
+  </data>
+  <data name="OfflineLevelingDailyLimitReached" xml:space="preserve">
+    <value>Tu cuenta ya usó el tiempo de subir offline de hoy. Se reinicia a medianoche.</value>
+  </data>
+  <data name="OfflineLevelingTimeLeft" xml:space="preserve">
+    <value>Tiempo de subir offline restante hoy: {0}h {1:00}min.</value>
+  </data>
 </root>

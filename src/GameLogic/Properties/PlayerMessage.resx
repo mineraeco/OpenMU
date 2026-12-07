@@ -1260,4 +1260,13 @@ Inventory Extensions: {18}</value>
   <data name="EventBoxGoldMedal" xml:space="preserve">
     <value>Gold Medal</value>
   </data>
+  <data name="OfflineLevelingNotInPlan" xml:space="preserve">
+    <value>Offline leveling is part of the VIP plans. Your plan has no offline leveling time.</value>
+  </data>
+  <data name="OfflineLevelingDailyLimitReached" xml:space="preserve">
+    <value>Your account used up today's offline leveling time. It starts over at midnight.</value>
+  </data>
+  <data name="OfflineLevelingTimeLeft" xml:space="preserve">
+    <value>Offline leveling time left today: {0}h {1:00}min.</value>
+  </data>
 </root>

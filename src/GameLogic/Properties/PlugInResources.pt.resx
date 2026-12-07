@@ -18,4 +18,10 @@
   <data name="ZenChatCommandPlugIn_Description" xml:space="preserve">
     <value>Define o saldo de Zen do seu personagem no limite configurado para o inventário.</value>
   </data>
+  <data name="OfflineLevelingTimeLimitPlugIn_Name" xml:space="preserve">
+    <value>Limite de tempo do upar offline</value>
+  </data>
+  <data name="OfflineLevelingTimeLimitPlugIn_Description" xml:space="preserve">
+    <value>Conta o upar offline contra as horas diárias do plano VIP da conta e encerra a sessão quando elas acabam.</value>
+  </data>
 </root>

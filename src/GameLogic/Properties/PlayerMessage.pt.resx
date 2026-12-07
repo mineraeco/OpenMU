@@ -1260,4 +1260,13 @@ Extensões de inventário: {18}</value>
   <data name="EventBoxGoldMedal" xml:space="preserve">
     <value>Medalha de Ouro</value>
   </data>
+  <data name="OfflineLevelingNotInPlan" xml:space="preserve">
+    <value>O upar offline faz parte dos planos VIP. Seu plano não tem tempo de upar offline.</value>
+  </data>
+  <data name="OfflineLevelingDailyLimitReached" xml:space="preserve">
+    <value>Sua conta já usou o tempo de upar offline de hoje. Ele recomeça à meia-noite.</value>
+  </data>
+  <data name="OfflineLevelingTimeLeft" xml:space="preserve">
+    <value>Tempo de upar offline restante hoje: {0}h {1:00}min.</value>
+  </data>
 </root>

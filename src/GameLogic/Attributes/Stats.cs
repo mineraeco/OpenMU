@@ -17,6 +17,12 @@ public class Stats
     /// <summary>Gets the WCoin C granted to the account through resets on that day.</summary>
     public static AttributeDefinition ResetRewardCoins { get; } = new(new Guid("2a87cfa8-226a-4761-acdd-94e31ad69724"), "Reset Reward Coins", "Coins earned from resets on the reward day.");
 
+    /// <summary>Gets the local calendar day of the account's most recent offline leveling.</summary>
+    public static AttributeDefinition OfflineLevelingDay { get; } = new(new Guid("744ec69f-b6a7-41c5-af6f-fa6df221723b"), "Offline Leveling Day", "Calendar day number of the last offline leveling.");
+
+    /// <summary>Gets the seconds the account's characters leveled offline on that day.</summary>
+    public static AttributeDefinition OfflineLevelingSeconds { get; } = new(new Guid("2ad3577c-7799-4b77-bb7c-3f35e954a1a8"), "Offline Leveling Seconds", "Seconds of offline leveling on the offline leveling day.");
+
     /// <summary>
     /// Gets the base strength attribute definition.
     /// </summary>

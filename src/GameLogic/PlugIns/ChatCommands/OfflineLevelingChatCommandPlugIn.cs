@@ -84,6 +84,26 @@ public sealed class OfflineLevelingChatCommandPlugIn : IChatCommandPlugIn
             return;
         }
 
+        if (OfflineLevelingAllowance.Remaining(player, DateTime.UtcNow) is { } remaining)
+        {
+            if (OfflineLevelingAllowance.DailyLimit(player) <= TimeSpan.Zero)
+            {
+                await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.OfflineLevelingNotInPlan)).ConfigureAwait(false);
+                return;
+            }
+
+            if (remaining < OfflineLevelingTimeLimitPlugIn.MinimumTimeToStart)
+            {
+                await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.OfflineLevelingDailyLimitReached)).ConfigureAwait(false);
+                return;
+            }
+
+            await player.ShowLocalizedBlueMessageAsync(
+                nameof(PlayerMessage.OfflineLevelingTimeLeft),
+                (int)remaining.TotalHours,
+                remaining.Minutes).ConfigureAwait(false);
+        }
+
         if (!await manager.StartAsync(player, loginName).ConfigureAwait(false))
         {
             await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.OfflineLevelingFailed)).ConfigureAwait(false);

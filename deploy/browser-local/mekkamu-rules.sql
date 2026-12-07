@@ -16,7 +16,9 @@ WITH changed AS (
 INSERT INTO config."AttributeDefinition" ("Id","GameConfigurationId","Designation","Description")
 SELECT counter.id::uuid,c.id,counter.name,counter.description FROM mekka_config c CROSS JOIN (VALUES
  ('07898cb0-c1f3-45df-a6d3-ead028385818','Reset Reward Day','Calendar day number of the last reset reward.'),
- ('2a87cfa8-226a-4761-acdd-94e31ad69724','Reset Reward Coins','Coins earned from resets on the reward day.')
+ ('2a87cfa8-226a-4761-acdd-94e31ad69724','Reset Reward Coins','Coins earned from resets on the reward day.'),
+ ('744ec69f-b6a7-41c5-af6f-fa6df221723b','Offline Leveling Day','Calendar day number of the last offline leveling.'),
+ ('2ad3577c-7799-4b77-bb7c-3f35e954a1a8','Offline Leveling Seconds','Seconds of offline leveling on the offline leveling day.')
 ) counter(id,name,description) ON CONFLICT ("Id") DO NOTHING;
 
 UPDATE config."PlugInConfiguration" SET "IsActive"=true,
@@ -28,10 +30,10 @@ UPDATE config."PlugInConfiguration" SET "IsActive"=true,
  "RequiredLevel":400,"RequiredMoney":1000000,"MultiplyRequiredMoneyByResetCount":true,
  "PointsTiers":[{"MinimumResetCount":1,"PointsGranted":500},{"MinimumResetCount":101,"PointsGranted":300},{"MinimumResetCount":201,"PointsGranted":100},{"MinimumResetCount":501,"PointsGranted":0}],
  "CoinsPerReset":5,"DailyCoinLimit":25,"RewardTimeZone":"America/Sao_Paulo",
- "VipTiers":[{"Tier":0,"CoinsPerReset":5,"DailyCoinLimit":25,"RequiredLevel":400,"ExperienceMultiplier":1},
- {"Tier":1,"CoinsPerReset":10,"DailyCoinLimit":50,"RequiredLevel":380,"ExperienceMultiplier":1.2,"ResetMaster":true},
- {"Tier":2,"CoinsPerReset":15,"DailyCoinLimit":150,"RequiredLevel":370,"ExperienceMultiplier":1.5,"ResetMaster":true},
- {"Tier":3,"CoinsPerReset":20,"DailyCoinLimit":300,"RequiredLevel":350,"ExperienceMultiplier":2,"ResetStats":true,"ResetMaster":true}]
+ "VipTiers":[{"Tier":0,"CoinsPerReset":5,"DailyCoinLimit":25,"RequiredLevel":400,"ExperienceMultiplier":1,"OfflineLevelingHoursPerDay":0},
+ {"Tier":1,"CoinsPerReset":10,"DailyCoinLimit":50,"RequiredLevel":380,"ExperienceMultiplier":1.2,"ResetMaster":true,"OfflineLevelingHoursPerDay":2},
+ {"Tier":2,"CoinsPerReset":15,"DailyCoinLimit":150,"RequiredLevel":370,"ExperienceMultiplier":1.5,"ResetMaster":true,"OfflineLevelingHoursPerDay":5},
+ {"Tier":3,"CoinsPerReset":20,"DailyCoinLimit":300,"RequiredLevel":350,"ExperienceMultiplier":2,"ResetStats":true,"ResetMaster":true,"OfflineLevelingHoursPerDay":8}]
  }'::jsonb)::text
 WHERE "GameConfigurationId" IN (SELECT id FROM mekka_config) AND "TypeId"='6a9d585d-79d7-4674-b6ea-7e87392fa501';
 UPDATE config."PlugInConfiguration" SET "IsActive"=true,

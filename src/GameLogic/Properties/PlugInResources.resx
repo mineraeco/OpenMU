@@ -2339,4 +2339,10 @@
   <data name="ResetMasterSkillsChatCommandPlugIn_Description" xml:space="preserve">
     <value>Returns all points spent on the master skill tree.</value>
   </data>
+  <data name="OfflineLevelingTimeLimitPlugIn_Name" xml:space="preserve">
+    <value>Offline leveling time limit</value>
+  </data>
+  <data name="OfflineLevelingTimeLimitPlugIn_Description" xml:space="preserve">
+    <value>Counts offline leveling against the daily hours of the account's VIP plan and ends a session when they are used up.</value>
+  </data>
 </root>

@@ -3387,5 +3387,32 @@ namespace MUnique.OpenMU.GameLogic.Properties {
 
         /// <summary>Gets the localized MobilityTalismanReturnPending text.</summary>
         public static string MobilityTalismanReturnPending => ResourceManager.GetString("MobilityTalismanReturnPending", resourceCulture)!;
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Offline leveling is part of the VIP plans. Your plan has no offline leveling time..
+        /// </summary>
+        public static string OfflineLevelingNotInPlan {
+            get {
+                return ResourceManager.GetString("OfflineLevelingNotInPlan", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Your account used up today&apos;s offline leveling time. It starts over at midnight..
+        /// </summary>
+        public static string OfflineLevelingDailyLimitReached {
+            get {
+                return ResourceManager.GetString("OfflineLevelingDailyLimitReached", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Offline leveling time left today: {0}h {1:00}min..
+        /// </summary>
+        public static string OfflineLevelingTimeLeft {
+            get {
+                return ResourceManager.GetString("OfflineLevelingTimeLeft", resourceCulture);
+            }
+        }
     }
 }

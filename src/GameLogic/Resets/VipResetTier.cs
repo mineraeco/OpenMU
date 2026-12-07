@@ -24,6 +24,12 @@ public sealed class VipResetTier
     /// <summary>Gets or sets the account's daily reset reward limit, or null to inherit the server setting.</summary>
     public int? DailyCoinLimit { get; set; }
 
+    /// <summary>
+    /// Gets or sets the hours a day the account's characters may level offline (<c>/offlevel</c>),
+    /// or null for no limit. Zero leaves the plan without offline leveling.
+    /// </summary>
+    public double? OfflineLevelingHoursPerDay { get; set; }
+
     /// <summary>Gets or sets a value indicating whether the character can redistribute stats.</summary>
     public bool ResetStats { get; set; }
 

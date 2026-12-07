@@ -9112,5 +9112,23 @@ namespace MUnique.OpenMU.GameLogic.Properties {
                 return ResourceManager.GetString("ZenChatCommandPlugIn_Name", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Offline leveling time limit.
+        /// </summary>
+        public static string OfflineLevelingTimeLimitPlugIn_Name {
+            get {
+                return ResourceManager.GetString("OfflineLevelingTimeLimitPlugIn_Name", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Counts offline leveling against the daily hours of the account&apos;s VIP plan and ends a session when they are used up..
+        /// </summary>
+        public static string OfflineLevelingTimeLimitPlugIn_Description {
+            get {
+                return ResourceManager.GetString("OfflineLevelingTimeLimitPlugIn_Description", resourceCulture);
+            }
+        }
     }
 }
