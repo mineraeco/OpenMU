@@ -23,6 +23,10 @@ public abstract class AddPartyExperienceBonusAttributesPlugInBase : UpdatePlugIn
     public override bool IsMandatory => true;
 
     /// <inheritdoc />
+    /// <remarks>Version 2 adds the class line bonus and its range (<see cref="GameLogic.Attributes.Stats.PartyClassExperienceBonus"/>).</remarks>
+    public override int Version => 2;
+
+    /// <inheritdoc />
     public override DateTime CreatedAt => new(2026, 11, 23, 12, 0, 0, DateTimeKind.Utc);
 
     /// <inheritdoc />

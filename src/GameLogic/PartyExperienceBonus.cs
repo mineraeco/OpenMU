@@ -40,10 +40,30 @@ internal static class PartyExperienceBonus
     /// </summary>
     /// <param name="members">The party members which share the experience.</param>
     /// <returns>The multiplier, which is <c>1</c> if the party doesn't get a bonus.</returns>
-    public static double GetMultiplier(IReadOnlyList<Player> members)
+    public static double GetMultiplier(IReadOnlyList<Player> members) => GetMultiplier(members, null);
+
+    /// <summary>
+    /// Gets the multiplier which is applied to the experience of the party.
+    /// </summary>
+    /// <param name="members">The party members which share the experience.</param>
+    /// <param name="killer">The member who killed, around whom <see cref="Stats.PartyExperienceBonusRange"/> counts the members for the class line bonus.</param>
+    /// <returns>The multiplier, which is <c>1</c> if the party doesn't get a bonus.</returns>
+    public static double GetMultiplier(IReadOnlyList<Player> members, ILocateable? killer)
     {
         if (members.Count < MinimumBonusPartySize || members[0].Attributes is not { } attributes)
         {
+            return 1;
+        }
+
+        var classBonus = ToDouble(attributes[Stats.PartyClassExperienceBonus]);
+        if (classBonus > 0)
+        {
+            var nearby = GetMembersInRange(members, killer, attributes[Stats.PartyExperienceBonusRange]);
+            if (nearby.Count >= MinimumBonusPartySize)
+            {
+                return 1 + (classBonus * CountClassLines(nearby));
+            }
+
             return 1;
         }
 
@@ -91,6 +111,35 @@ internal static class PartyExperienceBonus
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Counts the different character class lines of the members.
+    /// </summary>
+    /// <param name="members">The party members.</param>
+    /// <returns>The number of class lines.</returns>
+    public static int CountClassLines(IReadOnlyList<Player> members)
+    {
+        var classLines = new HashSet<CharacterClass>(members.Count, ReferenceEqualityComparer.Instance);
+        foreach (var member in members)
+        {
+            if (GetLastClassOfLine(member) is { } classLine)
+            {
+                classLines.Add(classLine);
+            }
+        }
+
+        return classLines.Count;
+    }
+
+    private static IReadOnlyList<Player> GetMembersInRange(IReadOnlyList<Player> members, ILocateable? killer, float range)
+    {
+        if (range <= 0 || killer is null)
+        {
+            return members;
+        }
+
+        return members.Where(member => member.CurrentMap == killer.CurrentMap && member.GetDistanceTo(killer) <= range).ToList();
     }
 
     /// <summary>

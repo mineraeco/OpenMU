@@ -148,6 +148,23 @@ public class Stats
     public static AttributeDefinition SetPartyExperienceBonus { get; } = new(new Guid("BAEAC94C-9B06-4C15-BA7F-6E6B062CAF27"), "Set Party Experience Bonus", "Defines the experience bonus which is added to the experience multiplier of a set party, as fraction of the experience (0.02 = 2%).");
 
     /// <summary>
+    /// Gets the experience bonus of a party for each different character class line among its members nearby.
+    /// </summary>
+    /// <remarks>
+    /// The value is a fraction which is added to the multiplier of the party once per class line, so with 0.02 a party
+    /// with five members of five class lines gets 10% more experience. Only the members within
+    /// <see cref="PartyExperienceBonusRange"/> of the killer count. By default it's 0, which means no bonus.
+    /// It can be defined in the <see cref="GameConfiguration.GlobalBaseAttributeValues"/>.
+    /// </remarks>
+    public static AttributeDefinition PartyClassExperienceBonus { get; } = new(new Guid("5E8B1C2A-7D44-4F0B-9C3E-2A61D8F0B917"), "Party Class Experience Bonus", "Defines the experience bonus of a party for each different character class line among the members near the killer, as fraction of the experience (0.02 = 2% per class line).");
+
+    /// <summary>
+    /// Gets the distance in squares from the killer, in which party members count for the party experience bonus.
+    /// </summary>
+    /// <remarks>A value of 0 or less counts every member who shares the experience.</remarks>
+    public static AttributeDefinition PartyExperienceBonusRange { get; } = new(new Guid("C3A0F7D9-1B6E-4E28-8F55-6D2B9E4A70C1"), "Party Experience Bonus Range", "Defines the distance in squares from the killer, in which party members count for the party experience bonus. 0 or less counts every member who shares the experience.");
+
+    /// <summary>
     /// Gets the bonus experience rate attribute definition, which is added to <see cref="ExperienceRate"/> or <see cref="MasterExperienceRate"/>.
     /// </summary>
     /// <remarks>So far includes skeleton xfm ring, pet panda, pet skeleton bonus.</remarks>

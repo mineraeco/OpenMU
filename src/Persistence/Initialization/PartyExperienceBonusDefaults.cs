@@ -20,5 +20,7 @@ internal static class PartyExperienceBonusDefaults
     [
         (Stats.PartyExperienceMultiplier, 1.05f),
         (Stats.SetPartyExperienceBonus, 0f),
+        (Stats.PartyClassExperienceBonus, 0f),
+        (Stats.PartyExperienceBonusRange, 0f),
     ];
 }

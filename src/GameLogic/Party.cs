@@ -384,14 +384,14 @@ public sealed class Party : AsyncDisposable
         base.Dispose(disposing);
     }
 
-    private static float CalculatePartyExperiencePerLevel(List<Player> recipients, IAttackable killed)
+    private static float CalculatePartyExperiencePerLevel(List<Player> recipients, IAttackable killed, IObservable killer)
     {
         var memberCount = recipients.Count;
         var totalLevel = recipients.Sum(p => (int)p.Attributes![Stats.TotalLevel]);
         var averageLevel = totalLevel / memberCount;
         var baseExperience = killed.CalculateBaseExperience(averageLevel);
 
-        var partyBonusMultiplier = PartyExperienceBonus.GetMultiplier(recipients);
+        var partyBonusMultiplier = PartyExperienceBonus.GetMultiplier(recipients, killer as ILocateable);
         var mapExperienceMultiplier = killed.CurrentMap?.Definition.ExpMultiplier ?? 1;
         var totalBaseExperience = baseExperience * memberCount * partyBonusMultiplier * mapExperienceMultiplier;
 
@@ -571,7 +571,7 @@ public sealed class Party : AsyncDisposable
             return [];
         }
 
-        var perLevel = CalculatePartyExperiencePerLevel(this._distributionList, killedObject);
+        var perLevel = CalculatePartyExperiencePerLevel(this._distributionList, killedObject, killer);
 
         // The shares are copied into their own list, because _distributionList is reused and cleared by the caller.
         var shares = new List<ExperienceShare>(this._distributionList.Count);

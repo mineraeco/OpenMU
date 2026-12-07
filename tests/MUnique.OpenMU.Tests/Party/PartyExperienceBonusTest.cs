@@ -256,6 +256,53 @@ public class PartyExperienceBonusTest
         Assert.That(PartyExperienceBonus.GetMultiplier(members), Is.EqualTo(Math.Pow(1.05, 2)));
     }
 
+    /// <summary>
+    /// Tests that the class line bonus adds its value once per different class line, replacing the compounding multiplier.
+    /// </summary>
+    /// <param name="memberCount">The number of members, each of another class line.</param>
+    /// <param name="expectedMultiplier">The expected multiplier.</param>
+    /// <returns>The async task.</returns>
+    [TestCase(2, 1.04)]
+    [TestCase(3, 1.06)]
+    [TestCase(5, 1.10)]
+    public async ValueTask ClassLineBonusCountsEachClassLineAsync(int memberCount, double expectedMultiplier)
+    {
+        var members = await this.CreateMembersAsync(this.GetDifferentClasses(memberCount)).ConfigureAwait(false);
+        members[0].Attributes!.AddElement(new SimpleElement(0.02f, AggregateType.AddRaw), Stats.PartyClassExperienceBonus);
+
+        Assert.That(PartyExperienceBonus.GetMultiplier(members), Is.EqualTo(expectedMultiplier).Within(0.000001));
+    }
+
+    /// <summary>
+    /// Tests that members of the same class line, also of another generation, count as one class line.
+    /// </summary>
+    /// <returns>The async task.</returns>
+    [Test]
+    public async ValueTask ClassLineBonusCountsOneLineOnceAsync()
+    {
+        var members = await this.CreateMembersAsync(this._darkWizard, this._grandMaster, this._fairyElf).ConfigureAwait(false);
+        members[0].Attributes!.AddElement(new SimpleElement(0.02f, AggregateType.AddRaw), Stats.PartyClassExperienceBonus);
+
+        Assert.That(PartyExperienceBonus.GetMultiplier(members), Is.EqualTo(1.04).Within(0.000001));
+    }
+
+    /// <summary>
+    /// Tests that only the members within the range of the killer count for the class line bonus.
+    /// </summary>
+    /// <returns>The async task.</returns>
+    [Test]
+    public async ValueTask ClassLineBonusCountsOnlyMembersInRangeAsync()
+    {
+        var members = await this.CreateMembersAsync(this._darkWizard, this._darkKnight, this._fairyElf).ConfigureAwait(false);
+        members[0].Attributes!.AddElement(new SimpleElement(0.02f, AggregateType.AddRaw), Stats.PartyClassExperienceBonus);
+        members[0].Attributes!.AddElement(new SimpleElement(10, AggregateType.AddRaw), Stats.PartyExperienceBonusRange);
+        members[0].Position = new Pathfinding.Point(100, 100);
+        members[1].Position = new Pathfinding.Point(105, 104);
+        members[2].Position = new Pathfinding.Point(130, 100);
+
+        Assert.That(PartyExperienceBonus.GetMultiplier(members, members[0]), Is.EqualTo(1.04).Within(0.000001));
+    }
+
     private CharacterClass[] GetDifferentClasses(int count)
     {
         var classes = new[] { this._darkWizard, this._darkKnight, this._fairyElf, this._magicGladiator, this._darkLord };
