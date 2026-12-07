@@ -13,6 +13,8 @@ WITH changed AS (
  WHERE "Id" IN (SELECT id FROM mekka_config) AND "ExperienceRate" IS DISTINCT FROM 100
  RETURNING 1
 ) INSERT INTO changed_data SELECT * FROM changed;
+-- Server time (clock in the game and the event timetables) in São Paulo, UTC-3.
+UPDATE config."SystemConfiguration" SET "TimeZoneId"='America/Sao_Paulo' WHERE "TimeZoneId" IS DISTINCT FROM 'America/Sao_Paulo';
 INSERT INTO config."AttributeDefinition" ("Id","GameConfigurationId","Designation","Description")
 SELECT counter.id::uuid,c.id,counter.name,counter.description FROM mekka_config c CROSS JOIN (VALUES
  ('07898cb0-c1f3-45df-a6d3-ead028385818','Reset Reward Day','Calendar day number of the last reset reward.'),
