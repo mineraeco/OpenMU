@@ -111,8 +111,9 @@ public sealed class ItemPickupHandler
                     this._ignoredDrops[drop.Id] = now + IgnoreDuration;
                 }
             }
-            else if (distance < nearestDistance)
+            else if (distance <= range && distance < nearestDistance)
             {
+                // The map returns the drops of a square; the obtaining range is a radius.
                 nearestOutOfReach = drop;
                 nearestDistance = distance;
             }
