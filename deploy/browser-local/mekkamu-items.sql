@@ -41,6 +41,27 @@ WITH added AS (
  RETURNING 1
 ) INSERT INTO changed_items SELECT 1 FROM added UNION ALL SELECT * FROM product;
 
+-- A package created as 261 in the admin panel takes the Magic Backpack's number in the client's
+-- shop script. It moves to the numbers a fresh installation uses.
+WITH changed AS (
+ UPDATE config."CashShopPackage" p SET "PackageSequence"=262
+ FROM config."CashShopProduct" v, chaos_assembly a
+ WHERE p."Id"=v."CashShopPackageId" AND p."CashShopConfigurationId"=a.shop AND v."ItemDefinitionId"=a.item
+   AND p."PackageSequence"=261
+   AND NOT EXISTS (SELECT FROM config."CashShopPackage" o WHERE o."CashShopConfigurationId"=a.shop AND o."PackageSequence"=262)
+ RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+WITH changed AS (
+ UPDATE config."CashShopProduct" v SET "ProductSequence"=35, "PriceSequence"=57
+ FROM config."CashShopPackage" p, chaos_assembly a
+ WHERE p."Id"=v."CashShopPackageId" AND p."CashShopConfigurationId"=a.shop AND v."ItemDefinitionId"=a.item
+   AND p."PackageSequence"=262 AND (v."ProductSequence", v."PriceSequence") <> (35, 57)
+   AND NOT EXISTS (SELECT FROM config."CashShopProduct" o JOIN config."CashShopPackage" q ON q."Id"=o."CashShopPackageId"
+                   WHERE q."CashShopConfigurationId"=a.shop AND o."Id"<>v."Id"
+                     AND (o."ProductSequence"=35 OR o."PriceSequence"=57))
+ RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+
 WITH changed AS (
  UPDATE config."CashShopProduct" v SET "Price"=3000, "Quantity"=1, "Duration"=interval '0'
  FROM config."CashShopPackage" p, chaos_assembly a
