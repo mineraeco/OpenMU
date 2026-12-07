@@ -539,8 +539,10 @@ public class AncientSets : InitializerBase
         karis.SetGuid(13, 2);
         this.AddItems(
             karis,
-            (13, ItemGroups.Helm, Stats.TotalVitality, 2),
-            (13, ItemGroups.Boots, Stats.TotalVitality, 2),
+
+            // The client's ItemSetType.bmd puts Karis in the first slot of the helm and boots: they belong to no other set.
+            (13, ItemGroups.Helm, Stats.TotalVitality, 1),
+            (13, ItemGroups.Boots, Stats.TotalVitality, 1),
             (13, ItemGroups.Pants, Stats.TotalVitality, 2));
 
         var gywen = this.AddAncientSet(

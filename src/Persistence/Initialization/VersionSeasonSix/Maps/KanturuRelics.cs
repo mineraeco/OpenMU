@@ -44,7 +44,8 @@ internal class KanturuRelics : BaseMapInitializer
     /// <inheritdoc/>
     protected override IEnumerable<MonsterSpawnArea> CreateNpcSpawns()
     {
-        yield return this.CreateMonsterSpawn(1, this.NpcDictionary[367], 141, 191, Direction.South); // Gateway Machine
+        // MekkaMU: South turned the gate 45 degrees off the walls of its passage; SouthEast squares it with them.
+        yield return this.CreateMonsterSpawn(1, this.NpcDictionary[367], 141, 191, Direction.SouthEast); // Gateway Machine
     }
 
     /// <inheritdoc/>

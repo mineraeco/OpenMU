@@ -1,0 +1,71 @@
+-- Item and cash shop corrections. Apply to both a new and a running MekkaMU installation.
+-- Prints the number of changed rows; the game server must restart when it is not 0.
+BEGIN;
+CREATE TEMP TABLE mekka_config ON COMMIT DROP AS
+SELECT "GameConfigurationId" AS id FROM config."AttributeDefinition"
+WHERE "Id"='195474d6-59a2-4033-9c30-8628ecc0097e';
+CREATE TEMP TABLE changed_items (n int) ON COMMIT DROP;
+
+-- The client's ItemSetType.bmd puts Karis in the first slot of the Spirit helm and boots.
+-- With slot 2 the client found no set and dropped the set name and options.
+WITH changed AS (
+ UPDATE config."ItemOfItemSet" i SET "AncientSetDiscriminator"=1
+ FROM config."ItemSetGroup" g, config."ItemDefinition" d
+ WHERE g."Id"=i."ItemSetGroupId" AND d."Id"=i."ItemDefinitionId"
+   AND d."GameConfigurationId" IN (SELECT id FROM mekka_config)
+   AND split_part(g."Name",'|',1)='Karis' AND d."Group" IN (7,11) AND d."Number"=13
+   AND i."AncientSetDiscriminator"=2
+ RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+
+-- Talisman of Chaos Assembly for 3,000 WCoin C. An existing package of the talisman keeps its number.
+-- Otherwise it gets 262: 261 is the Magic Backpack in the client's shop script, 262 is unused there.
+CREATE TEMP TABLE chaos_assembly ON COMMIT DROP AS
+SELECT d."Id" AS item, g."CashShopConfigurationId" AS shop
+FROM config."ItemDefinition" d JOIN config."GameConfiguration" g ON g."Id"=d."GameConfigurationId"
+WHERE d."GameConfigurationId" IN (SELECT id FROM mekka_config) AND d."Group"=14 AND d."Number"=96
+  AND g."CashShopConfigurationId" IS NOT NULL;
+
+WITH added AS (
+ INSERT INTO config."CashShopPackage" ("Id","CashShopConfigurationId","PackageSequence","Name","Price","CoinType","IsForSale","IsGiftable","IsBundle")
+ SELECT md5('mekkamu/cash-shop/chaos-assembly')::uuid, a.shop, 262, 'Talisman of Chaos Assembly', 3000, 0, true, false, false
+ FROM chaos_assembly a
+ WHERE NOT EXISTS (SELECT FROM config."CashShopProduct" v JOIN config."CashShopPackage" p ON p."Id"=v."CashShopPackageId"
+                   WHERE v."ItemDefinitionId"=a.item AND p."CashShopConfigurationId"=a.shop)
+   AND NOT EXISTS (SELECT FROM config."CashShopPackage" p WHERE p."CashShopConfigurationId"=a.shop AND p."PackageSequence"=262)
+ RETURNING "Id"
+), product AS (
+ INSERT INTO config."CashShopProduct" ("Id","ItemDefinitionId","CashShopPackageId","ProductSequence","PriceSequence","Price","ItemLevel","Quantity","Duration")
+ SELECT md5('mekkamu/cash-shop/chaos-assembly/product')::uuid, a.item, added."Id", 35, 57, 3000, 0, 1, interval '0'
+ FROM added CROSS JOIN chaos_assembly a
+ RETURNING 1
+) INSERT INTO changed_items SELECT 1 FROM added UNION ALL SELECT * FROM product;
+
+WITH changed AS (
+ UPDATE config."CashShopProduct" v SET "Price"=3000, "Quantity"=1, "Duration"=interval '0'
+ FROM config."CashShopPackage" p, chaos_assembly a
+ WHERE p."Id"=v."CashShopPackageId" AND p."CashShopConfigurationId"=a.shop AND v."ItemDefinitionId"=a.item
+   AND (v."Price"<>3000 OR v."Quantity"<>1 OR v."Duration"<>interval '0')
+ RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+WITH changed AS (
+ UPDATE config."CashShopPackage" p SET "IsForSale"=true, "CoinType"=0, "Price"=3000
+ FROM config."CashShopProduct" v, chaos_assembly a
+ WHERE p."Id"=v."CashShopPackageId" AND p."CashShopConfigurationId"=a.shop AND v."ItemDefinitionId"=a.item
+   AND NOT p."IsBundle" AND (NOT p."IsForSale" OR p."CoinType"<>0 OR p."Price"<>3000)
+ RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+
+-- The Gateway Machine of Kanturu Relics faces SouthEast (4), square with the walls of its passage.
+-- South (3) turned it 45 degrees.
+WITH changed AS (
+ UPDATE config."MonsterSpawnArea" s SET "Direction"=4
+ FROM config."MonsterDefinition" npc, config."GameMapDefinition" m
+ WHERE npc."Id"=s."MonsterDefinitionId" AND m."Id"=s."GameMapId"
+   AND npc."GameConfigurationId" IN (SELECT id FROM mekka_config) AND npc."Number"=367
+   AND s."X1"=141 AND s."Y1"=191 AND s."Direction"<>4
+ RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+
+SELECT count(*) FROM changed_items;
+COMMIT;
