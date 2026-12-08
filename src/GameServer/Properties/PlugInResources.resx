@@ -2493,6 +2493,12 @@
   <data name="CastleSiegeHuntZoneEnterHandlerPlugIn_Description" xml:space="preserve">
     <value>Handles requests to enter the Castle Siege hunting zone.</value>
   </data>
+  <data name="CastleSiegeTaxInfoExtendedPlugIn_Name" xml:space="preserve">
+    <value>Castle Siege tax information view (extended)</value>
+  </data>
+  <data name="CastleSiegeTaxInfoExtendedPlugIn_Description" xml:space="preserve">
+    <value>Sends the current Castle Siege tax and treasury information, the Land of Trials entrance fee and whether the Land of Trials is public to the game client.</value>
+  </data>
   <data name="CastleSiegeTaxInfoPlugIn_Name" xml:space="preserve">
     <value>Castle Siege tax information view</value>
   </data>

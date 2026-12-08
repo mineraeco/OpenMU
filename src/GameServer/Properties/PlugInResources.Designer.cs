@@ -1609,6 +1609,24 @@ namespace MUnique.OpenMU.GameServer.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Sends the current Castle Siege tax and treasury information, the Land of Trials entrance fee and whether the Land of Trials is public to the game client..
+        /// </summary>
+        public static string CastleSiegeTaxInfoExtendedPlugIn_Description {
+            get {
+                return ResourceManager.GetString("CastleSiegeTaxInfoExtendedPlugIn_Description", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Castle Siege tax information view (extended).
+        /// </summary>
+        public static string CastleSiegeTaxInfoExtendedPlugIn_Name {
+            get {
+                return ResourceManager.GetString("CastleSiegeTaxInfoExtendedPlugIn_Name", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Sends the current Castle Siege tax and treasury information to the game client..
         /// </summary>
         public static string CastleSiegeTaxInfoPlugIn_Description {

@@ -1,4 +1,4 @@
-// <copyright file="CastleSiegeTaxInfoAction.cs" company="MUnique">
+﻿// <copyright file="CastleSiegeTaxInfoAction.cs" company="MUnique">
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 // </copyright>
 
@@ -37,7 +37,9 @@ public sealed class CastleSiegeTaxInfoAction
                     result,
                     data?.TaxChaos ?? 0,
                     data?.TaxStore ?? 0,
-                    result == CastleSiegeRequestResult.Success ? Math.Max(0, data!.TributeMoney) : 0))
+                    result == CastleSiegeRequestResult.Success ? Math.Max(0, data!.TributeMoney) : 0,
+                    Math.Clamp(data?.TaxHunt ?? 0, 0, CastleSiegeTaxProvider.MaximumHuntTax),
+                    data?.IsHuntZoneEnabled ?? false))
             .ConfigureAwait(false);
     }
 }

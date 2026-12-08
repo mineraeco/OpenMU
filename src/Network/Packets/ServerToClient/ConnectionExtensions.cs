@@ -7670,6 +7670,44 @@ public static class ConnectionExtensions
     }
 
     /// <summary>
+    /// Sends a <see cref="CastleSiegeTaxInfoExtendedResponse" /> to this connection.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="result">The result.</param>
+    /// <param name="taxRateChaosMachine">The tax rate chaos machine.</param>
+    /// <param name="taxRateNormal">The tax rate normal.</param>
+    /// <param name="treasury">The treasury.</param>
+    /// <param name="huntingZoneEntranceFee">The hunting zone entrance fee.</param>
+    /// <param name="isHuntingZonePublic">The is hunting zone public.</param>
+    /// <remarks>
+    /// Is sent by the server when: After the guild master opened the castle npc to manage the castle taxes.
+    /// Causes reaction on client side: The client shows the current tax configuration, the treasury amount, the Land of Trials entrance fee and whether the Land of Trials is open to everyone.
+    /// </remarks>
+    public static async ValueTask SendCastleSiegeTaxInfoExtendedResponseAsync(this IConnection? connection, byte @result, byte @taxRateChaosMachine, byte @taxRateNormal, ulong @treasury, uint @huntingZoneEntranceFee, bool @isHuntingZonePublic)
+    {
+        if (connection is null)
+        {
+            return;
+        }
+
+        int WritePacket()
+        {
+            var length = CastleSiegeTaxInfoExtendedResponseRef.Length;
+            var packet = new CastleSiegeTaxInfoExtendedResponseRef(connection.Output.GetSpan(length)[..length]);
+            packet.Result = @result;
+            packet.TaxRateChaosMachine = @taxRateChaosMachine;
+            packet.TaxRateNormal = @taxRateNormal;
+            packet.Treasury = @treasury;
+            packet.HuntingZoneEntranceFee = @huntingZoneEntranceFee;
+            packet.IsHuntingZonePublic = @isHuntingZonePublic;
+
+            return packet.Header.Length;
+        }
+
+        await connection.SendAsync(WritePacket).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Sends a <see cref="CastleSiegeTaxChangeResponse" /> to this connection.
     /// </summary>
     /// <param name="connection">The connection.</param>

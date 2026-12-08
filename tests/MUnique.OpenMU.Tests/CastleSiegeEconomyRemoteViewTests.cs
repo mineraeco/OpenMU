@@ -1,4 +1,4 @@
-// <copyright file="CastleSiegeEconomyRemoteViewTests.cs" company="MUnique">
+﻿// <copyright file="CastleSiegeEconomyRemoteViewTests.cs" company="MUnique">
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 // </copyright>
 
@@ -23,7 +23,7 @@ public class CastleSiegeEconomyRemoteViewTests
     {
         var (player, output) = CastleSiegeRemoteViewTestHelper.CreatePlayer();
         await new CastleSiegeTaxInfoPlugIn(player)
-            .ShowTaxInfoAsync(CastleSiegeRequestResult.Success, 3, 2, 123_456_789)
+            .ShowTaxInfoAsync(CastleSiegeRequestResult.Success, 3, 2, 123_456_789, 300_000, true)
             .ConfigureAwait(false);
         var taxChangeView = new CastleSiegeTaxChangeResultPlugIn(player);
         await taxChangeView
@@ -138,5 +138,30 @@ public class CastleSiegeEconomyRemoteViewTests
             offset,
             CastleSiegeHuntingZoneEnterResponse.Length);
         Assert.That(enterResult.Result, Is.EqualTo(1));
+    }
+
+    /// <summary>
+    /// Verifies that the extended tax information also carries the Land of Trials fee and entrance.
+    /// </summary>
+    [Test]
+    public async ValueTask SerializeExtendedTaxInfoAsync()
+    {
+        var (player, output) = CastleSiegeRemoteViewTestHelper.CreatePlayer();
+        await new CastleSiegeTaxInfoExtendedPlugIn(player)
+            .ShowTaxInfoAsync(CastleSiegeRequestResult.Success, 3, 2, 123_456_789, 250_000, true)
+            .ConfigureAwait(false);
+
+        var data = output.ToArray().AsMemory();
+        Assert.That(data.Length, Is.EqualTo(CastleSiegeTaxInfoExtendedResponse.Length));
+        var taxInfo = (CastleSiegeTaxInfoExtendedResponse)data;
+        Assert.Multiple(() =>
+        {
+            Assert.That(taxInfo.Result, Is.EqualTo((byte)CastleSiegeRequestResult.Success));
+            Assert.That(taxInfo.TaxRateChaosMachine, Is.EqualTo(3));
+            Assert.That(taxInfo.TaxRateNormal, Is.EqualTo(2));
+            Assert.That(taxInfo.Treasury, Is.EqualTo(123_456_789));
+            Assert.That(taxInfo.HuntingZoneEntranceFee, Is.EqualTo(250_000));
+            Assert.That(taxInfo.IsHuntingZonePublic, Is.True);
+        });
     }
 }

@@ -2463,6 +2463,12 @@
   <data name="CastleSiegeHuntZoneEnterHandlerPlugIn_Description" xml:space="preserve">
     <value>Verarbeitet Anfragen zum Betreten des Jagdgebiets von Castle Siege.</value>
   </data>
+  <data name="CastleSiegeTaxInfoExtendedPlugIn_Name" xml:space="preserve">
+    <value>Castle Siege: Ansicht der Steuerinformationen (erweitert)</value>
+  </data>
+  <data name="CastleSiegeTaxInfoExtendedPlugIn_Description" xml:space="preserve">
+    <value>Sendet die aktuellen Steuer- und Schatzkammerinformationen von Castle Siege, die Eintrittsgebühr des Land of Trials und ob es öffentlich ist, an den Spielclient.</value>
+  </data>
   <data name="CastleSiegeTaxInfoPlugIn_Name" xml:space="preserve">
     <value>Castle Siege: Ansicht der Steuerinformationen</value>
   </data>

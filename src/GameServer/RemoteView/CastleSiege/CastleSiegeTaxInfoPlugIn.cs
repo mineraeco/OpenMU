@@ -1,4 +1,4 @@
-// <copyright file="CastleSiegeTaxInfoPlugIn.cs" company="MUnique">
+﻿// <copyright file="CastleSiegeTaxInfoPlugIn.cs" company="MUnique">
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 // </copyright>
 
@@ -31,7 +31,9 @@ public class CastleSiegeTaxInfoPlugIn : ICastleSiegeTaxInfoPlugIn
         CastleSiegeRequestResult result,
         byte chaosTax,
         byte storeTax,
-        long tributeMoney)
+        long tributeMoney,
+        int huntZoneFee,
+        bool isHuntZonePublic)
         => this._player.Connection?.SendCastleSiegeTaxInfoResponseAsync(
             (byte)result,
             chaosTax,

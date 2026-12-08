@@ -189,6 +189,7 @@
   * [C1 B2 06 - CastleSiegeDefenseRepairResponse (by server)](C1-B2-06-CastleSiegeDefenseRepairResponse_by-server.md)
   * [C1 B2 07 - CastleSiegeDefenseUpgradeResponse (by server)](C1-B2-07-CastleSiegeDefenseUpgradeResponse_by-server.md)
   * [C1 B2 08 - CastleSiegeTaxInfoResponse (by server)](C1-B2-08-CastleSiegeTaxInfoResponse_by-server.md)
+  * [C1 B2 08 - CastleSiegeTaxInfoExtendedResponse (by server)](C1-B2-08-CastleSiegeTaxInfoExtendedResponse_by-server.md)
   * [C1 B2 09 - CastleSiegeTaxChangeResponse (by server)](C1-B2-09-CastleSiegeTaxChangeResponse_by-server.md)
   * [C1 B2 10 - CastleSiegeTributeWithdrawResponse (by server)](C1-B2-10-CastleSiegeTributeWithdrawResponse_by-server.md)
   * [C1 B2 11 - CastleSiegeGateInterfaceResponse (by server)](C1-B2-11-CastleSiegeGateInterfaceResponse_by-server.md)

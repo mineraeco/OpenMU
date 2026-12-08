@@ -7705,6 +7705,44 @@ public class PacketStructureTests
     }
 
     /// <summary>
+    /// Tests the packet size calculation for CastleSiegeTaxInfoExtendedResponse.
+    /// </summary>
+    [Test]
+    public void CastleSiegeTaxInfoExtendedResponse_PacketSizeValidation()
+    {
+        // Fixed-length packet validation
+        const int expectedLength = 20;
+        var actualLength = CastleSiegeTaxInfoExtendedResponseRef.Length;
+        
+        Assert.That(actualLength, Is.EqualTo(expectedLength), 
+            "Packet length mismatch: declared length does not match calculated size");
+        
+        // Validate field 'Result' boundary
+        Assert.That(4 + 1, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'Result' exceeds packet boundary");
+        
+        // Validate field 'TaxRateChaosMachine' boundary
+        Assert.That(5 + 1, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'TaxRateChaosMachine' exceeds packet boundary");
+        
+        // Validate field 'TaxRateNormal' boundary
+        Assert.That(6 + 1, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'TaxRateNormal' exceeds packet boundary");
+        
+        // Validate field 'Treasury' boundary
+        Assert.That(7 + 8, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'Treasury' exceeds packet boundary");
+        
+        // Validate field 'HuntingZoneEntranceFee' boundary
+        Assert.That(15 + 4, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'HuntingZoneEntranceFee' exceeds packet boundary");
+        
+        // Validate field 'IsHuntingZonePublic' boundary
+        Assert.That(19 + 1, Is.LessThanOrEqualTo(expectedLength), 
+            "Field 'IsHuntingZonePublic' exceeds packet boundary");
+    }
+
+    /// <summary>
     /// Tests the packet size calculation for CastleSiegeTaxChangeResponse.
     /// </summary>
     [Test]

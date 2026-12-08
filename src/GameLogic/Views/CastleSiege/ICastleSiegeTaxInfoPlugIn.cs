@@ -1,4 +1,4 @@
-// <copyright file="ICastleSiegeTaxInfoPlugIn.cs" company="MUnique">
+﻿// <copyright file="ICastleSiegeTaxInfoPlugIn.cs" company="MUnique">
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 // </copyright>
 
@@ -16,9 +16,13 @@ public interface ICastleSiegeTaxInfoPlugIn : IViewPlugIn
     /// <param name="chaosTax">The Chaos Machine tax percentage.</param>
     /// <param name="storeTax">The NPC store tax percentage.</param>
     /// <param name="tributeMoney">The visible treasury balance.</param>
+    /// <param name="huntZoneFee">The Land of Trials entrance fee.</param>
+    /// <param name="isHuntZonePublic">If set to <c>true</c>, the Land of Trials is open to everyone who pays the fee.</param>
     ValueTask ShowTaxInfoAsync(
         CastleSiegeRequestResult result,
         byte chaosTax,
         byte storeTax,
-        long tributeMoney);
+        long tributeMoney,
+        int huntZoneFee,
+        bool isHuntZonePublic);
 }

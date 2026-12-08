@@ -13565,6 +13565,48 @@
     <Packet>
       <HeaderType>C1HeaderWithSubCode</HeaderType>
       <Code>B2</Code>
+      <SubCode>08</SubCode>
+      <Name>CastleSiegeTaxInfoExtendedResponse</Name>
+      <Length>20</Length>
+      <Direction>ServerToClient</Direction>
+      <SentWhen>After the guild master opened the castle npc to manage the castle taxes.</SentWhen>
+      <CausedReaction>The client shows the current tax configuration, the treasury amount, the Land of Trials entrance fee and whether the Land of Trials is open to everyone.</CausedReaction>
+      <Fields>
+        <Field>
+          <Index>4</Index>
+          <Type>Byte</Type>
+          <Name>Result</Name>
+        </Field>
+        <Field>
+          <Index>5</Index>
+          <Type>Byte</Type>
+          <Name>TaxRateChaosMachine</Name>
+        </Field>
+        <Field>
+          <Index>6</Index>
+          <Type>Byte</Type>
+          <Name>TaxRateNormal</Name>
+        </Field>
+        <Field>
+          <Index>7</Index>
+          <Type>LongBigEndian</Type>
+          <Name>Treasury</Name>
+        </Field>
+        <Field>
+          <Index>15</Index>
+          <Type>IntegerBigEndian</Type>
+          <Name>HuntingZoneEntranceFee</Name>
+        </Field>
+        <Field>
+          <Index>19</Index>
+          <Type>Boolean</Type>
+          <Name>IsHuntingZonePublic</Name>
+        </Field>
+      </Fields>
+    </Packet>
+    <Packet>
+      <HeaderType>C1HeaderWithSubCode</HeaderType>
+      <Code>B2</Code>
       <SubCode>09</SubCode>
       <Name>CastleSiegeTaxChangeResponse</Name>
       <Length>10</Length>
