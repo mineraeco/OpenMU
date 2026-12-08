@@ -1,88 +1,67 @@
-# OpenMU Project
+# MekkaMU
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/d0f57e29e7524dadb677561389256d8b)](https://app.codacy.com/gh/MUnique/OpenMU/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/MUnique/OpenMU)
-[![Discord chat](https://img.shields.io/discord/669595902750490698?logo=discord)](https://discord.gg/2u5Agkd)
+[![Site](https://img.shields.io/badge/site-mekkamu.online-orange.svg)](https://mekkamu.online)
 
-| Platform       |Build Status          |
-|----------------|----------------------|
-| Linux          | [![Build Status](https://github.com/MUnique/OpenMU/actions/workflows/dotnetcore.yml/badge.svg?branch=master)](https://github.com/MUnique/OpenMU/actions/workflows/dotnetcore.yml) |
-| Linux (Docker) | [![Docker Build Status](https://github.com/MUnique/OpenMU/actions/workflows/docker.yml/badge.svg?branch=master)](https://hub.docker.com/r/munique/openmu)  |
+**MekkaMU** é um servidor de MU Online Season 6 que se joga direto no navegador,
+em [mekkamu.online](https://mekkamu.online). Este repositório é o código do
+servidor do jogo: um fork do [OpenMU](https://github.com/MUnique/OpenMU) com as
+regras, os eventos e os sistemas próprios do MekkaMU.
 
-| NuGet Packages |   |
-|----------------|---|
-| MUnique.OpenMU.Network | [![NuGet Badge](https://img.shields.io/nuget/v/MUnique.OpenMU.Network)](https://www.nuget.org/packages/MUnique.OpenMU.Network/) |
-| MUnique.OpenMU.Network.Packets | [![NuGet Badge](https://img.shields.io/nuget/v/MUnique.OpenMU.Network.Packets)](https://www.nuget.org/packages/MUnique.OpenMU.Network.Packets/) |
+*MekkaMU is a browser-playable MU Online Season 6 server. This repository holds
+its game server, a fork of [OpenMU](https://github.com/MUnique/OpenMU).*
 
-This project aims to create an easy to use, extendable and customizable server
-for a MMORPG called "MU Online".
-The server supports multiple versions of the game, but the main focus is
-version of Season 6 Episode 3 using the ENG (english) protocol. Additionally,
-the long-term focus is on the [open source client](https://github.com/sven-n/MuMain)
-which supports a slightly extended network protocol.
-However, parts of the software can also be suitable for the development of
-other games, even for other kind of games.
+## O servidor
 
-The code is a complete rewrite from scratch - it's not based on pre-existing
-projects, and it's also explicitly not based on decompiled server sources or
-their countless derivates.
+- **Season 6 Episode 3**, com as sete classes e a árvore Master.
+- **Jogar no navegador:** o cliente web
+  ([OpenMu-Client-Babylon](https://github.com/mineraeco/OpenMu-Client-Babylon))
+  roda em [mekkamu.online/game](https://mekkamu.online/game), no computador e
+  no celular, sem instalar nada.
+- **Experiência 100×** (Master 5×), com bônus de party por classes diferentes.
+- **Resets** por comando (`/reset`, `/resetinfo`, `/resetmaster`, `/resetstats`),
+  com pontos por faixa de reset e WCoin C por reset.
+- **Planos VIP** (Bronze, Prata e Gold) com mais experiência, nível de reset
+  menor, mais joias por tempo online e tempo diário de `/offlevel`.
+- **MU Helper** no cliente e **upar offline** (`/offlevel`) no servidor.
+- **Eventos** no horário de São Paulo: Blood Castle, Devil Square, Chaos Castle,
+  Illusion Temple, Doppelganger, Kanturu, invasões e Castle Siege aos sábados,
+  com inscrição de guild a partir de 10 membros.
+- **Mercado** entre jogadores, loja de WCoin e rankings de personagens e de
+  guilds por Combat Power (CP).
 
-There also exists a [blog](https://munique.net) which may contain some valuable
-information about this development.
+As notas de cada versão aparecem no jogo e no site.
 
-## Current project state
+## Sobre o OpenMU
 
-This project is currently under development without any release.
-You can try the current state by using the available docker image, see
-[Run with Docker](docs-website/docs/getting-started/docker.md).
+O [OpenMU](https://github.com/MUnique/OpenMU) é um servidor de MU Online de
+código aberto, escrito do zero em C# (.NET), sem usar fontes descompiladas dos
+servidores originais. Ele suporta várias versões do jogo, com foco na Season 6
+Episode 3, e foi feito para ser fácil de estender: as regras do jogo, os itens,
+os mapas e os eventos ficam no banco de dados e se configuram por um painel
+administrativo web, e os comportamentos podem ser trocados por plug-ins.
 
-## Documentation
+O MekkaMU acompanha o OpenMU e traz as correções do projeto original para cá.
+Todo o crédito pelo servidor base é do time e dos contribuidores do OpenMU.
 
-The documentation lives in the [docs-website](docs-website) folder and is built
-as a website with [Docusaurus](https://docusaurus.io/). The links below point to
-its sources, so they work on GitHub as well.
+- Projeto original: [github.com/MUnique/OpenMU](https://github.com/MUnique/OpenMU)
+- Documentação: [munique.net](https://munique.net)
+- Discord do OpenMU: [discord.gg/2u5Agkd](https://discord.gg/2u5Agkd)
 
-| | |
-|---|---|
-| [Getting started](docs-website/docs/getting-started/requirements.md) | Requirements, ports, running with Docker or from source, connecting a game client, test accounts |
-| [Deployment](docs-website/docs/deployment/overview.md) | The deployment variants, HTTPS, start parameters and environment variables |
-| [Admin panel](docs-website/docs/admin-panel/overview.md) | One page per screen of the server's user interface, plus task-oriented how-tos |
-| [Server features](docs-website/docs/server-features/bots.md) | Features with their own configuration, e.g. the server-side AI bots |
-| [Development](docs-website/docs/development/architecture.md) | Architecture, solution structure, the plugin system, contributing |
-| [Reference](docs-website/docs/reference/ports.md) | Ports and the generated packet documentation |
+## Rodar a partir do código
 
-The code-bound technical documentation stays next to the code: see [docs](docs)
-for the packet descriptions and the game mechanics, and the `Readme.md` of the
-individual projects under [src](src).
-
-To run the website locally:
+O jeito de compilar e depurar é o mesmo do OpenMU: veja
+[Run from source](docs-website/docs/getting-started/from-source.md) e a
+[arquitetura](docs-website/docs/development/architecture.md). Para quem
+contribui, as regras de código estão em
+[`docs/CODING_RULES.md`](docs/CODING_RULES.md) e o ponto de partida está em
+[`AGENTS.md`](AGENTS.md).
 
 ```bash
-cd docs-website
-npm install
-npm start
+dotnet build src/MUnique.OpenMU.sln
+dotnet test tests/MUnique.OpenMU.Tests --no-build
 ```
 
-## Disclaimer Regarding Private Servers
+## Licença
 
-OpenMU is an open-source project and is not affiliated with, operated by, or responsible for any publicly hosted MU Online private servers.
-
-While anyone is welcome to use OpenMU in accordance with its license, we strongly discourage using the name **OpenMU** for private servers or their branding, as this may falsely imply an official affiliation with the project.
-
-If you operate a server based on OpenMU, please choose a distinct name and make it clear that your server is independently operated.
-
-Attribution such as **"Powered by OpenMU"**, preferably with a link to this repository, is appreciated but not required.
-
-The OpenMU project and its maintainers do not endorse or assume responsibility for third-party servers or their operations.
-
-## Licensing
-
-This project is released under the MIT license (see LICENSE file).
-
-## Contributions
-
-Contributions are welcome — from developers and non-developers alike. Please
-read [CONTRIBUTING.md](CONTRIBUTING.md) before you start, and don't hesitate to
-ask in our [discord channel](https://discord.gg/2u5Agkd) or by submitting an
-issue.
+Distribuído sob a [licença MIT](LICENSE), a mesma do OpenMU.
