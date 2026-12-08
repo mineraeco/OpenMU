@@ -265,5 +265,103 @@ WITH removed AS (DELETE FROM config."ItemDropItemGroupItemDefinition" l WHERE l.
 AND NOT EXISTS (SELECT FROM hunt_contents c WHERE (c.bag,c.item)=(l."ItemDropItemGroupId",l."ItemDefinitionId")) RETURNING 1) INSERT INTO hunt_changed SELECT * FROM removed;
 WITH added AS (INSERT INTO config."ItemDropItemGroupItemDefinition" ("ItemDropItemGroupId","ItemDefinitionId") SELECT bag,item FROM hunt_contents ON CONFLICT DO NOTHING RETURNING 1)
 INSERT INTO hunt_changed SELECT * FROM added;
+-- Sign of Lord (Rena +3) for the Castle Siege marks: 0.5% from every normal monster of level 30 or
+-- more. Bosses keep their own drops: golden monsters, Red Dragon, White Wizard, Kundun and his
+-- illusions, Erohim, Balgass, Dark Elf, Nightmare, Maya, Selupan, the Imperial Guardian bosses,
+-- the Doppelganger butchers, Head Mounter and Ocelot, and the Imperial gates and statue.
+CREATE TEMP TABLE hunt_sign ON COMMIT DROP AS
+SELECT c.id AS cfg, md5('mekka/sign-of-lord/' || c.id)::uuid AS bag, i."Id" AS item
+FROM hunt_config c JOIN config."ItemDefinition" i ON i."GameConfigurationId" = c.id AND (i."Group", i."Number") = (14,21);
+
+WITH updated AS (
+ INSERT INTO config."DropItemGroup" ("Id","GameConfigurationId","Description","ItemType","ItemLevel","Chance")
+ SELECT bag, cfg, 'Sign of Lord', 0, 3, 0.005 FROM hunt_sign
+ ON CONFLICT ("Id") DO UPDATE SET "Chance" = excluded."Chance", "ItemLevel" = excluded."ItemLevel"
+ WHERE (config."DropItemGroup"."Chance", config."DropItemGroup"."ItemLevel") IS DISTINCT FROM (excluded."Chance", excluded."ItemLevel")
+ RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH added AS (
+ INSERT INTO config."DropItemGroupItemDefinition" ("DropItemGroupId","ItemDefinitionId")
+ SELECT bag, item FROM hunt_sign ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
+CREATE TEMP TABLE hunt_sign_monsters ON COMMIT DROP AS
+SELECT m."Id" AS monster, s.bag
+FROM hunt_sign s
+JOIN config."MonsterDefinition" m ON m."GameConfigurationId" = s.cfg AND m."ObjectKind" = 0
+JOIN config."MonsterAttribute" lvl ON lvl."MonsterDefinitionId" = m."Id"
+ AND lvl."AttributeDefinitionId" = '560931ad-0901-4342-b7f4-fd2e2fcc0563' AND lvl."Value" >= 30
+WHERE m."Number" NOT IN (43,44,53,54,55,56,78,79,80,81,82,83,135,161,181,189,197,267,275,295,338,340,349,
+ 361,362,363,364,459,504,505,506,507,508,509,511,517,520,524,525,526,527,528,529,530)
+ AND NOT EXISTS (SELECT FROM config."DropItemGroup" g WHERE g."MonsterId" = m."Id" AND g."Chance" >= 1);
+
+WITH removed AS (
+ DELETE FROM config."MonsterDefinitionDropItemGroup" l USING hunt_sign s
+ WHERE l."DropItemGroupId" = s.bag AND NOT EXISTS (SELECT FROM hunt_sign_monsters x WHERE x.monster = l."MonsterDefinitionId")
+ RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM removed;
+
+WITH added AS (
+ INSERT INTO config."MonsterDefinitionDropItemGroup" ("MonsterDefinitionId","DropItemGroupId")
+ SELECT monster, bag FROM hunt_sign_monsters ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+-- Doppelganger (MiniGameType 5): the event runs 10 minutes (the herds grow at 3 and 6, the last butcher comes at 7).
+WITH updated AS (
+ UPDATE config."MiniGameDefinition" d SET "GameDuration" = interval '10 minutes' FROM hunt_config c
+ WHERE d."GameConfigurationId" = c.id AND d."Type" = 5 AND d."GameDuration" <> interval '10 minutes' RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+-- Doppelganger chests (Compensation Box 541, Golden Compensation Box 542): each roll picks one of
+-- 2% Talisman of Chaos Assembly, 5% Talisman of Luck, 13% a +2 jewel bundle (30), 20% a +1 bundle
+-- (20), 25% a +0 bundle (10) and 35% one loose jewel. Bundles and jewels are the Lahap ones
+-- (Bless, Soul, Life, Creation, Guardian, Harmony, Chaos), picked at random.
+CREATE TEMP TABLE hunt_dg_prizes ON COMMIT DROP AS
+SELECT c.id AS cfg, md5('mekka/doppelganger/' || p.key || '/' || c.id)::uuid AS bag, p.label, p.lvl, p.chance, i."Id" AS item
+FROM hunt_config c
+CROSS JOIN (VALUES ('tca', 'Doppelganger - Talisman of Chaos Assembly', 0, 0.02),
+                   ('tcl', 'Doppelganger - Talisman of Luck', 0, 0.05),
+                   ('bundle30', 'Doppelganger - jewel bundle (30)', 2, 0.13),
+                   ('bundle20', 'Doppelganger - jewel bundle (20)', 1, 0.20),
+                   ('bundle10', 'Doppelganger - jewel bundle (10)', 0, 0.25),
+                   ('jewel', 'Doppelganger - jewel', 0, 0.35)) AS p(key, label, lvl, chance)
+JOIN config."ItemDefinition" i ON i."GameConfigurationId" = c.id AND (
+     (p.key = 'tca' AND (i."Group", i."Number") = (14,96))
+  OR (p.key = 'tcl' AND (i."Group", i."Number") = (14,53))
+  OR (p.key LIKE 'bundle%' AND i."Id" IN (SELECT "MixedJewelId" FROM config."JewelMix" j WHERE j."GameConfigurationId" = c.id AND j."Number" IN (0,1,2,3,4,6,7)))
+  OR (p.key = 'jewel' AND i."Id" IN (SELECT "SingleJewelId" FROM config."JewelMix" j WHERE j."GameConfigurationId" = c.id AND j."Number" IN (0,1,2,3,4,6,7))));
+
+WITH updated AS (
+ INSERT INTO config."DropItemGroup" ("Id","GameConfigurationId","Description","ItemType","ItemLevel","Chance")
+ SELECT DISTINCT bag, cfg, label, 0, lvl, chance FROM hunt_dg_prizes
+ ON CONFLICT ("Id") DO UPDATE SET "Chance" = excluded."Chance", "ItemLevel" = excluded."ItemLevel", "Description" = excluded."Description"
+ WHERE (config."DropItemGroup"."Chance", config."DropItemGroup"."ItemLevel", config."DropItemGroup"."Description")
+   IS DISTINCT FROM (excluded."Chance", excluded."ItemLevel", excluded."Description") RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH removed AS (
+ DELETE FROM config."DropItemGroupItemDefinition" l WHERE l."DropItemGroupId" IN (SELECT bag FROM hunt_dg_prizes)
+ AND NOT EXISTS (SELECT FROM hunt_dg_prizes p WHERE (p.bag, p.item) = (l."DropItemGroupId", l."ItemDefinitionId")) RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM removed;
+
+WITH added AS (
+ INSERT INTO config."DropItemGroupItemDefinition" ("DropItemGroupId","ItemDefinitionId")
+ SELECT bag, item FROM hunt_dg_prizes ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
+CREATE TEMP TABLE hunt_dg_chests ON COMMIT DROP AS
+SELECT DISTINCT m."Id" AS monster, p.bag
+FROM hunt_dg_prizes p JOIN config."MonsterDefinition" m ON m."GameConfigurationId" = p.cfg AND m."Number" IN (541,542);
+
+WITH removed AS (
+ DELETE FROM config."MonsterDefinitionDropItemGroup" l
+ WHERE l."MonsterDefinitionId" IN (SELECT monster FROM hunt_dg_chests)
+   AND NOT EXISTS (SELECT FROM hunt_dg_chests x WHERE (x.monster, x.bag) = (l."MonsterDefinitionId", l."DropItemGroupId")) RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM removed;
+
+WITH added AS (
+ INSERT INTO config."MonsterDefinitionDropItemGroup" ("MonsterDefinitionId","DropItemGroupId")
+ SELECT monster, bag FROM hunt_dg_chests ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
 SELECT CASE WHEN EXISTS(SELECT FROM hunt_changed) THEN 1 ELSE 0 END;
 COMMIT;
