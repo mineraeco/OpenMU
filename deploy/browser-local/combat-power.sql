@@ -171,6 +171,38 @@ RETURNS double precision LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg
 SELECT trunc(s.cp) FROM mu_plugins.cp_reference r JOIN mu_plugins.cp_score s USING(revision)
 JOIN mu_plugins.cp_eligible e ON e.id=s.actor WHERE r.active AND s.actor=character_id;
 $$;
+-- MekkaMU guild ranking: a guild's CP is the sum of its members' published scores (characters
+-- the CP board leaves out add nothing), its members are all of them (status 2 is the guild master),
+-- and the castle owner rides along.
+CREATE OR REPLACE FUNCTION mu_plugins.guild_leaderboard()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+WITH scores AS (
+ SELECT s.actor,s.cp FROM mu_plugins.cp_score s JOIN mu_plugins.cp_reference v ON v.revision=s.revision AND v.active
+ JOIN mu_plugins.cp_eligible e ON e.id=s.actor
+), guilds AS (
+ SELECT g."Id" AS id,g."Name" AS name,count(m."Id")::int AS members,coalesce(sum(s.cp),0) AS cp,
+  max(c."Name") FILTER (WHERE m."Status"=2) AS master
+ FROM guild."Guild" g LEFT JOIN guild."GuildMember" m ON m."GuildId"=g."Id"
+ LEFT JOIN data."Character" c ON c."Id"=m."Id" LEFT JOIN scores s ON s.actor=m."Id"
+ GROUP BY g."Id",g."Name"
+), ranked AS (
+ SELECT *,rank() OVER (ORDER BY cp DESC) AS position FROM guilds
+)
+SELECT jsonb_build_object(
+ 'ranking',coalesce((SELECT jsonb_agg(jsonb_build_object('name',name,'cp',trunc(cp),'members',members,'master',master,'position',position) ORDER BY cp DESC,name)
+   FROM (SELECT * FROM ranked ORDER BY cp DESC,name LIMIT 50) top),'[]'),
+ 'castleOwner',(SELECT jsonb_build_object('name',r.name,'cp',trunc(r.cp),'members',r.members,'master',r.master,'position',r.position)
+   FROM data."CastleSiegeData" d JOIN ranked r ON r.id=d."OwnerGuildId" WHERE d."IsOccupied" LIMIT 1));
+$$;
+REVOKE ALL ON FUNCTION mu_plugins.guild_leaderboard() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mu_plugins.guild_leaderboard() TO guild;
+-- The portal reads the same board.
+DO $$ BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname='mekka_portal') THEN
+        GRANT USAGE ON SCHEMA mu_plugins TO mekka_portal;
+        GRANT EXECUTE ON FUNCTION mu_plugins.guild_leaderboard() TO mekka_portal;
+    END IF;
+END $$;
 REVOKE ALL ON FUNCTION mu_plugins.character_combat_power(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mu_plugins.character_combat_power(uuid) TO guild;
 REVOKE ALL ON FUNCTION mu_plugins.cp_capture(text[]), mu_plugins.cp_loadout(uuid), mu_plugins.cp_mark(uuid[]), mu_plugins.cp_changed(),mu_plugins.combat_leaderboard(uuid,smallint[]) FROM PUBLIC;
