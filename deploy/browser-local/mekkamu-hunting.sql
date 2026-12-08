@@ -16,6 +16,31 @@ WITH updated AS (
    AND m."RespawnDelay" IS DISTINCT FROM boss.delay RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM updated;
 
+-- Kundun and his illusions of Kalima 1 to 7 at twice the Season 6 health, defense, damage, attack rate
+-- and defense rate. The values are written out, so running this again never doubles them twice.
+WITH boss_stats(number, health, defense, min_dmg, max_dmg, attack_rate, defense_rate) AS (
+ VALUES (161, 6000, 180, 330, 344, 510, 140), (181, 12000, 280, 440, 454, 710, 200),
+   (189, 28000, 510, 700, 720, 920, 320), (197, 100000, 1000, 1200, 1250, 1560, 590),
+   (267, 200000, 1360, 1670, 1740, 2000, 720), (338, 280000, 1784, 2140, 2210, 2400, 900),
+   (275, 10000000, 3000, 4000, 5000, 4000, 2000)
+), wanted AS (
+ SELECT m."Id" AS monster, v.attribute, v.value
+ FROM boss_stats b
+ JOIN config."MonsterDefinition" m ON m."Number" = b.number AND m."GameConfigurationId" IN (SELECT id FROM hunt_config)
+ CROSS JOIN LATERAL (VALUES
+   ('a6c39a5c-295f-415e-a314-5e9f9a748d27'::uuid, b.health),
+   ('eb098c46-60d4-4ca6-bbd4-5b6270a1407b'::uuid, b.defense),
+   ('3e8d6a02-e973-4ae4-9df3-cddc3d3183b3'::uuid, b.min_dmg),
+   ('8a918ea2-893a-48b2-a684-3e71526ca71f'::uuid, b.max_dmg),
+   ('1129442a-e1c7-4240-8866-b781c2838c25'::uuid, b.attack_rate),
+   ('c520dd2d-1b06-4392-95ee-3c41f33e68da'::uuid, b.defense_rate)) AS v(attribute, value)
+), updated AS (
+ UPDATE config."MonsterAttribute" a SET "Value" = w.value
+ FROM wanted w
+ WHERE a."MonsterDefinitionId" = w.monster AND a."AttributeDefinitionId" = w.attribute
+   AND a."Value" IS DISTINCT FROM w.value::real RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
 -- Replace the White Wizard's guaranteed loose Bless with one +0 Lahap bundle (ten jewels).
 CREATE TEMP TABLE wizard_bundles ON COMMIT DROP AS
 SELECT g."Id" AS bag, mix."MixedJewelId" AS item
