@@ -87,5 +87,24 @@ WITH changed AS (
  RETURNING 1
 ) INSERT INTO changed_world SELECT * FROM changed;
 
+-- /move loren: Valley of Loren at the spot where you arrive walking in from Lorencia (the exit gate
+-- 29,37-30,42 on map 30), from level 10 like that gate, for 5,000 zen. The index is outside the
+-- client's MoveReq table, so the warp window keeps its own list and only the command reaches it.
+WITH gate AS (
+ SELECT g."Id" AS gate, c.id AS cfg
+ FROM config."ExitGate" g JOIN config."GameMapDefinition" m ON m."Id"=g."MapId"
+ JOIN mekka_config c ON c.id=m."GameConfigurationId"
+ WHERE m."Number"=30 AND (g."X1",g."Y1",g."X2",g."Y2")=(29,37,30,42)
+), changed AS (
+ INSERT INTO config."WarpInfo" ("Id","Index","Name","Costs","LevelRequirement","IsWarpable","GateId","GameConfigurationId")
+ SELECT md5('mekka/warp/loren')::uuid, 60, 'Loren', 5000, 10, true, gate, cfg FROM gate
+ ON CONFLICT ("Id") DO UPDATE SET "Index"=excluded."Index","Name"=excluded."Name","Costs"=excluded."Costs",
+   "LevelRequirement"=excluded."LevelRequirement","IsWarpable"=excluded."IsWarpable","GateId"=excluded."GateId"
+ WHERE (config."WarpInfo"."Index",config."WarpInfo"."Name",config."WarpInfo"."Costs",config."WarpInfo"."LevelRequirement",
+        config."WarpInfo"."IsWarpable",config."WarpInfo"."GateId")
+   IS DISTINCT FROM (excluded."Index",excluded."Name",excluded."Costs",excluded."LevelRequirement",excluded."IsWarpable",excluded."GateId")
+ RETURNING 1
+) INSERT INTO changed_world SELECT * FROM changed;
+
 SELECT count(*) FROM changed_world;
 COMMIT;
