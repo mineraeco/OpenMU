@@ -13,6 +13,14 @@ WITH changed AS (
  WHERE "Id" IN (SELECT id FROM mekka_config) AND "ExperienceRate" IS DISTINCT FROM 100
  RETURNING 1
 ) INSERT INTO changed_data SELECT * FROM changed;
+-- Castle Siege: a guild registers with 10 members (Season 6 asks for 20) while the server is small.
+WITH changed AS (
+ UPDATE config."CastleSiegeConfiguration" cs SET "RegisterMinMembers"=10
+ FROM config."GameConfiguration" g
+ WHERE g."Id" IN (SELECT id FROM mekka_config) AND g."CastleSiegeConfigurationId"=cs."Id"
+   AND cs."RegisterMinMembers" IS DISTINCT FROM 10
+ RETURNING 1
+) INSERT INTO changed_data SELECT * FROM changed;
 -- Server time (clock in the game and the event timetables) in São Paulo, UTC-3.
 UPDATE config."SystemConfiguration" SET "TimeZoneId"='America/Sao_Paulo' WHERE "TimeZoneId" IS DISTINCT FROM 'America/Sao_Paulo';
 INSERT INTO config."AttributeDefinition" ("Id","GameConfigurationId","Designation","Description")
