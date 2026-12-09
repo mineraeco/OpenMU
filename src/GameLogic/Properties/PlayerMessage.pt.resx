@@ -1269,4 +1269,13 @@ Extensões de inventário: {18}</value>
   <data name="OfflineLevelingTimeLeft" xml:space="preserve">
     <value>Tempo de upar offline restante hoje: {0}h {1:00}min.</value>
   </data>
+  <data name="DoppelgangerCooldownFormat" xml:space="preserve">
+    <value>O Doppelganger poderá ser iniciado de novo em {0} minutos.</value>
+  </data>
+  <data name="DoppelgangerOccupied" xml:space="preserve">
+    <value>Outra party está no Doppelganger. Tente de novo depois que ela terminar.</value>
+  </data>
+  <data name="DevilSquareWCoinRewardFormat" xml:space="preserve">
+    <value>Você ficou em {0}º lugar neste Devil Square e ganhou {1} WCoin.</value>
+  </data>
 </root>

@@ -83,7 +83,10 @@ internal class GuildServerContext : CachingEntityFrameworkContext, IGuildServerC
                       join guild in this.Context.Set<Guild>() on member.GuildId equals guild.Id
                       join character in this.Context.Set<CharacterName>() on member.Id equals character.Id
                       join account in this.Context.Set<AccountLastSeen>() on character.AccountId equals (Guid?)account.Id
-                      select new GuildMemberActivity(guild.Id, guild.Name ?? string.Empty, character.Id, character.Name, member.Status, account.LastSeenDate))
+                      join resets in this.Context.Set<CharacterStatValue>().Where(stat => stat.DefinitionId == GuildMemberActivity.ResetsAttributeId)
+                          on (Guid?)character.Id equals resets.CharacterId into characterResets
+                      from resets in characterResets.DefaultIfEmpty()
+                      select new GuildMemberActivity(guild.Id, guild.Name ?? string.Empty, character.Id, character.Name, member.Status, account.LastSeenDate, (int)((float?)resets!.Value ?? 0)))
             .AsNoTracking()
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }

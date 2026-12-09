@@ -34,7 +34,7 @@ BEGIN
    r:=mu_plugins.play_rewards(owner,actor,before_qty,'soul');IF r->>'result'<>'claimed' THEN RAISE EXCEPTION 'duplicate %',before_qty; END IF;
  END LOOP;
  IF (SELECT count(*) FROM data."WaitingItem" WHERE "CharacterId"=actor)<>start_queue+5 OR jsonb_array_length(r->'claimed')<>5 OR jsonb_array_length(r->'pending')<5 THEN RAISE EXCEPTION 'delivery mismatch'; END IF;
- IF NOT EXISTS(SELECT FROM data."CashShopCoinGrant" WHERE "AccountId"=owner AND "Amount"=200 AND "Reference"='playtime/'||owner||'/'||monday) THEN RAISE EXCEPTION 'weekly WCoin'; END IF;
+ IF NOT EXISTS(SELECT FROM data."CashShopCoinGrant" WHERE "AccountId"=owner AND "Amount"=800 AND "Reference"='playtime/'||owner||'/'||monday) THEN RAISE EXCEPTION 'weekly WCoin'; END IF;
  IF EXISTS (SELECT FROM mu_plugins.play_claim c JOIN config."ItemDefinition" d ON d."Id"=c.item_id
      WHERE c.account_id=owner AND (d."Number",c.quantity)<>(CASE threshold_minutes WHEN 30 THEN 15 WHEN 60 THEN 14 WHEN 120 THEN 16 ELSE 13 END,CASE threshold_minutes WHEN 240 THEN 2 ELSE 1 END)) THEN RAISE EXCEPTION 'daily items'; END IF;
  FOR before_qty IN 1..7 LOOP

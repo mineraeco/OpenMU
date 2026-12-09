@@ -15,4 +15,11 @@ using MUnique.OpenMU.Interfaces;
 /// <param name="CharacterName">The name of the character.</param>
 /// <param name="Position">The position of the character in the guild.</param>
 /// <param name="LastSeen">The time when the account of the character was last seen in the game.</param>
-public sealed record GuildMemberActivity(Guid GuildId, string GuildName, Guid CharacterId, string CharacterName, GuildPosition Position, DateTime LastSeen);
+/// <param name="Resets">The number of resets of the character.</param>
+public sealed record GuildMemberActivity(Guid GuildId, string GuildName, Guid CharacterId, string CharacterName, GuildPosition Position, DateTime LastSeen, int Resets = 0)
+{
+    /// <summary>
+    /// Gets the identifier of the attribute definition of the resets (<c>Stats.Resets</c> of the game logic).
+    /// </summary>
+    public static Guid ResetsAttributeId { get; } = new("89A891A7-F9F9-4AB5-AF36-12056E53A5F7");
+}

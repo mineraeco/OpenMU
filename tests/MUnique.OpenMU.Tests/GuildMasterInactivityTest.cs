@@ -5,7 +5,9 @@
 namespace MUnique.OpenMU.Tests;
 
 using MUnique.OpenMU.DataModel.Entities;
+using MUnique.OpenMU.AttributeSystem;
 using MUnique.OpenMU.GameLogic;
+using MUnique.OpenMU.GameLogic.Attributes;
 using MUnique.OpenMU.Interfaces;
 
 /// <summary>
@@ -60,6 +62,46 @@ public class GuildMasterInactivityTest : GuildTestBase
         var results = await this.GuildServer.RemoveInactiveGuildMastersAsync(Limit, 10).ConfigureAwait(false);
 
         Assert.That(results.Single().NewMasterName, Is.EqualTo("Battle"));
+    }
+
+    /// <summary>
+    /// Tests that between members of the same position, the one with the most resets inherits.
+    /// </summary>
+    [Test]
+    public async ValueTask HeirOfTheSamePositionHasTheMostResetsAsync()
+    {
+        this.SetLastSeen(this.GuildMaster, DaysAgo(20));
+        var recent = this.CreateCharacter("Recent", DaysAgo(0.1));
+        var veteran = this.CreateCharacter("Veteran", DaysAgo(3), 25);
+        var newbie = this.CreateCharacter("Newbie", DaysAgo(1), 2);
+        await this.AddMembersAsync(
+            GuildName,
+            (recent, GuildPosition.NormalMember),
+            (veteran, GuildPosition.NormalMember),
+            (newbie, GuildPosition.NormalMember)).ConfigureAwait(false);
+
+        var results = await this.GuildServer.RemoveInactiveGuildMastersAsync(Limit, 10).ConfigureAwait(false);
+
+        Assert.That(results.Single().NewMasterName, Is.EqualTo("Veteran"));
+    }
+
+    /// <summary>
+    /// Tests that a guild without any active member is kept, when dissolving is switched off.
+    /// </summary>
+    [Test]
+    public async ValueTask GuildWithoutActiveMembersIsKeptWhenNotDissolvingAsync()
+    {
+        this.SetLastSeen(this.GuildMaster, DaysAgo(20));
+        await this.AddMembersAsync(GuildName, (this.CreateCharacter("Away", DaysAgo(10)), GuildPosition.NormalMember)).ConfigureAwait(false);
+
+        var results = await this.GuildServer.RemoveInactiveGuildMastersAsync(Limit, 10, dissolveWithoutHeir: false).ConfigureAwait(false);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That(results, Is.Empty);
+            Assert.That(await this.GuildServer.GuildExistsAsync(GuildName).ConfigureAwait(false), Is.True);
+            Assert.That(await this.GuildServer.GetGuildPositionAsync(this.GuildMaster.Id).ConfigureAwait(false), Is.EqualTo(GuildPosition.GuildMaster));
+        });
     }
 
     /// <summary>
@@ -186,10 +228,16 @@ public class GuildMasterInactivityTest : GuildTestBase
         account.LastSeenDate = lastSeen;
     }
 
-    private Character CreateCharacter(string name, DateTime lastSeen)
+    private Character CreateCharacter(string name, DateTime lastSeen, int resets = 0)
     {
-        var character = this.PersistenceContextProvider.CreateNewContext().CreateNew<Character>();
+        var context = this.PersistenceContextProvider.CreateNewContext();
+        var character = context.CreateNew<Character>();
         character.Name = name;
+        if (resets > 0)
+        {
+            character.Attributes.Add(context.CreateNew<StatAttribute>(Stats.Resets, (float)resets));
+        }
+
         this.SetLastSeen(character, lastSeen);
         return character;
     }

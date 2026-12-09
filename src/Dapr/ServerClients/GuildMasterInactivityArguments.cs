@@ -9,4 +9,5 @@ namespace MUnique.OpenMU.ServerClients;
 /// </summary>
 /// <param name="InactivityLimit">The inactivity limit.</param>
 /// <param name="MaximumGuilds">The maximum number of guilds.</param>
-public record GuildMasterInactivityArguments(TimeSpan InactivityLimit, int MaximumGuilds);
+/// <param name="DissolveWithoutHeir">If set to <c>true</c>, a guild without any active member is dissolved.</param>
+public record GuildMasterInactivityArguments(TimeSpan InactivityLimit, int MaximumGuilds, bool DissolveWithoutHeir = true);

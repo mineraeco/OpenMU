@@ -46,8 +46,25 @@ public class EnterDoppelgangerAction
             return;
         }
 
-        var definition = definitions.FirstOrDefault(d => player.GameContext.MiniGames.TryGetRunningMiniGame(d, player) is not null)
-                         ?? definitions[Rand.NextInt(0, definitions.Count)];
+        var definition = definitions.FirstOrDefault(d => player.GameContext.MiniGames.TryGetRunningMiniGame(d, player) is not null);
+        if (definition is null)
+        {
+            // A new game for the party: only when no other party plays and the cooldown passed.
+            var cooldown = DoppelgangerContext.GetEventDefinition(player.GameContext).Cooldown;
+            switch (DoppelgangerCooldown.GetTimeUntilNextGame(cooldown))
+            {
+                case null:
+                    await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.DoppelgangerOccupied)).ConfigureAwait(false);
+                    await player.InvokeViewPlugInAsync<IShowMiniGameEnterResultPlugIn>(p => p.ShowResultAsync(MiniGameType.Doppelganger, EnterResult.Failed)).ConfigureAwait(false);
+                    return;
+                case { } remaining when remaining > TimeSpan.Zero:
+                    await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.DoppelgangerCooldownFormat), (int)Math.Ceiling(remaining.TotalMinutes)).ConfigureAwait(false);
+                    await player.InvokeViewPlugInAsync<IShowMiniGameEnterResultPlugIn>(p => p.ShowResultAsync(MiniGameType.Doppelganger, EnterResult.Failed)).ConfigureAwait(false);
+                    return;
+            }
+
+            definition = definitions[Rand.NextInt(0, definitions.Count)];
+        }
 
         await this._enterAction.TryEnterMiniGameAsync(player, MiniGameType.Doppelganger, definition.GameLevel, ticketInventoryIndex).ConfigureAwait(false);
         if (player.CurrentMiniGame is DoppelgangerContext)

@@ -185,6 +185,17 @@ public class MiniGameContext : AsyncDisposable, IEventStateProvider
     protected virtual Player? Winner => null;
 
     /// <summary>
+    /// Gets the time at which the game is planned to start, while the players can still enter or the
+    /// countdown runs. It's <see langword="null"/> before the entrance opened and after the game started.
+    /// </summary>
+    public DateTime? PlannedStartUtc { get; private set; }
+
+    /// <summary>
+    /// Gets the time at which the game started, or <see langword="null"/> before.
+    /// </summary>
+    public DateTime? StartedUtc { get; private set; }
+
+    /// <summary>
     /// Gets the logger for this instance.
     /// </summary>
     protected ILogger Logger { get; }
@@ -761,6 +772,7 @@ public class MiniGameContext : AsyncDisposable, IEventStateProvider
 
             this.Logger.LogDebug("{context}: Waiting for entering players for {enterDuration}", this, enterDuration);
 
+            this.PlannedStartUtc = DateTime.UtcNow + enterDuration + this.CountdownDuration;
             var messagePeriod = TimeSpan.FromMinutes(1);
             for (; enterDuration >= messagePeriod; enterDuration = enterDuration.Subtract(messagePeriod))
             {
@@ -782,6 +794,8 @@ public class MiniGameContext : AsyncDisposable, IEventStateProvider
                 await this.DelayWithSkipAsync(enterDuration, cancellationToken).ConfigureAwait(false);
             }
 
+            // A skipped entering phase starts the game earlier than planned.
+            this.PlannedStartUtc = DateTime.UtcNow + this.CountdownDuration;
             await this.CloseEntranceAsync().ConfigureAwait(false);
             if (this.PlayerCount < this.MinimumPlayerCount)
             {
@@ -840,6 +854,8 @@ public class MiniGameContext : AsyncDisposable, IEventStateProvider
 
     private async ValueTask StartAsync()
     {
+        this.PlannedStartUtc = null;
+        this.StartedUtc = DateTime.UtcNow;
         await this._players.SetStateAsync(MiniGameState.Playing).ConfigureAwait(false);
         var players = await this._players.GetSnapshotAsync().ConfigureAwait(false);
 

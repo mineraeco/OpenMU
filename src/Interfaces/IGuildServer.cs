@@ -148,16 +148,18 @@ public interface IGuildServer
 
     /// <summary>
     /// Takes the guild master position from guild masters which haven't been seen in the game for the specified time.
-    /// The position goes to the most senior active member (assistant, battle master, other member); the previous
-    /// guild master becomes a normal member. A guild without any active member is dissolved.
+    /// The position goes to the most senior active member (assistant, battle master, other member; between equal
+    /// positions the one with the most resets); the previous guild master becomes a normal member.
+    /// A guild without any active member is dissolved, if <paramref name="dissolveWithoutHeir"/> is set.
     /// </summary>
     /// <param name="inactivityLimit">The time after which a player which wasn't seen in the game is inactive. It must be greater than zero.</param>
     /// <param name="maximumGuilds">The maximum number of guilds which are handled by one call, the ones with the longest inactivity first.</param>
+    /// <param name="dissolveWithoutHeir">If set to <c>true</c>, a guild without any active member is dissolved; otherwise it's kept as it is.</param>
     /// <returns>The guilds which were handled.</returns>
     /// <remarks>
     /// Players which are online are always active. A guild is never dissolved while one of its members is online.
     /// </remarks>
-    ValueTask<IReadOnlyList<GuildMasterInactivityResult>> RemoveInactiveGuildMastersAsync(TimeSpan inactivityLimit, int maximumGuilds);
+    ValueTask<IReadOnlyList<GuildMasterInactivityResult>> RemoveInactiveGuildMastersAsync(TimeSpan inactivityLimit, int maximumGuilds, bool dissolveWithoutHeir = true);
 
     /// <summary>
     /// Notifies the guild server that a player (potential guild member) entered the game.

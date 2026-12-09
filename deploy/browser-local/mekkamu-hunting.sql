@@ -385,6 +385,20 @@ WITH updated AS (
  WHERE d."GameConfigurationId" = c.id AND d."Type" = 5 AND d."GameDuration" <> interval '10 minutes' RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM updated;
 
+-- Doppelganger difficulty and cooldown (DoppelgangerFeaturePlugIn configuration): the monsters have three
+-- times the health, damage and defense of the level scaling, and a party can only start a game 30 minutes
+-- after the last game of any party ended (the party inside can still let its members in).
+WITH updated AS (
+ UPDATE config."PlugInConfiguration" p SET "CustomConfiguration" =
+   regexp_replace(regexp_replace(p."CustomConfiguration", '\s*"(DifficultyMultiplier|Cooldown)": *("[^"]*"|[0-9.]+),', '', 'g'),
+     '^\{\s*"\$id": *"[^"]*",', '\&
+  "DifficultyMultiplier": 3,
+  "Cooldown": "00:30:00",')
+ WHERE p."TypeId" = 'a4c7e2d9-3b5f-4e81-9c06-7d1f2b8e5a43' AND p."CustomConfiguration" LIKE '{%'
+   AND (p."CustomConfiguration" NOT LIKE '%"DifficultyMultiplier": 3,%' OR p."CustomConfiguration" NOT LIKE '%"Cooldown": "00:30:00",%')
+ RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
 -- Doppelganger chests (Compensation Box 541, Golden Compensation Box 542): each roll picks one of
 -- 2% Talisman of Chaos Assembly, 5% Talisman of Luck, 13% a +2 jewel bundle (30), 20% a +1 bundle
 -- (20), 25% a +0 bundle (10) and 35% one loose jewel. Bundles and jewels are the Lahap ones

@@ -79,13 +79,14 @@ BEGIN
    ELSIF (milestone=weekly_claim_key AND weekly<weekly_target_minutes*60)
       OR (milestone<>weekly_claim_key AND daily<milestone*60) THEN result:='locked';
    ELSE
-     claim_quantity:=CASE milestone WHEN weekly_claim_key THEN 200 WHEN 240 THEN 2*daily_multiplier ELSE daily_multiplier END;
+     -- The weekly WCoin grows with the VIP level like the daily rewards.
+    claim_quantity:=CASE milestone WHEN weekly_claim_key THEN 200*daily_multiplier WHEN 240 THEN 2*daily_multiplier ELSE daily_multiplier END;
      INSERT INTO mu_plugins.play_claim (account_id,period_start,threshold_minutes,quantity,item_id)
        VALUES(owner_id,period,milestone,claim_quantity,NULL) ON CONFLICT DO NOTHING;
      IF FOUND THEN result:='delivered'; ELSE result:='claimed'; END IF;
      IF result='delivered' AND milestone=weekly_claim_key THEN
        INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
-       VALUES(gen_random_uuid(),owner_id,0,200,now(),'Weekly playtime','playtime/'||owner_id||'/'||monday);
+       VALUES(gen_random_uuid(),owner_id,0,claim_quantity,now(),'Weekly playtime','playtime/'||owner_id||'/'||monday);
      END IF;
    END IF;
  END IF;
@@ -105,7 +106,7 @@ BEGIN
    END LOOP;
  END IF;
  SELECT coalesce(array_agg(threshold_minutes ORDER BY threshold_minutes),'{}'),
-   coalesce(jsonb_object_agg(threshold_minutes,quantity) FILTER (WHERE threshold_minutes<weekly_claim_key),'{}'::jsonb)
+   coalesce(jsonb_object_agg(threshold_minutes,quantity),'{}'::jsonb)
  INTO claimed,claimed_quantities FROM mu_plugins.play_claim
  WHERE account_id=owner_id AND ((threshold_minutes<weekly_claim_key AND period_start=today) OR (threshold_minutes=weekly_claim_key AND period_start=monday));
  SELECT zen_box INTO box FROM mu_plugins.login_reward WHERE account_id=owner_id AND login_reward.step=1 AND character_id=actor_id;
@@ -119,4 +120,16 @@ END $$;
 REVOKE ALL ON FUNCTION mu_plugins.credit_play(uuid,timestamptz,timestamptz),mu_plugins.play_rewards(uuid,uuid,integer,text) FROM PUBLIC;
 GRANT USAGE ON SCHEMA mu_plugins TO guild;
 GRANT EXECUTE ON FUNCTION mu_plugins.credit_play(uuid,timestamptz,timestamptz),mu_plugins.play_rewards(uuid,uuid,integer,text) TO guild;
+-- Event prizes in WCoin (Devil Square ranks): one grant per reference, applied like the weekly prize.
+CREATE OR REPLACE FUNCTION mu_plugins.grant_event_wcoin(owner_id uuid, amount integer, reason text, reference text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+ IF amount IS NULL OR amount<=0 OR amount>1000 OR reference IS NULL THEN RETURN false; END IF;
+ IF EXISTS (SELECT FROM data."CashShopCoinGrant" WHERE "Reference"=reference) THEN RETURN false; END IF;
+ INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
+ VALUES(gen_random_uuid(),owner_id,0,amount,now(),reason,reference);
+ RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION mu_plugins.grant_event_wcoin(uuid,integer,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mu_plugins.grant_event_wcoin(uuid,integer,text,text) TO guild;
 COMMIT;

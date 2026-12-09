@@ -234,11 +234,11 @@ public class GuildServer : IGuildServer
     }
 
     /// <inheritdoc />
-    public async ValueTask<IReadOnlyList<GuildMasterInactivityResult>> RemoveInactiveGuildMastersAsync(TimeSpan inactivityLimit, int maximumGuilds)
+    public async ValueTask<IReadOnlyList<GuildMasterInactivityResult>> RemoveInactiveGuildMastersAsync(TimeSpan inactivityLimit, int maximumGuilds, bool dissolveWithoutHeir = true)
     {
         try
         {
-            return await this._daprClient.InvokeMethodAsync<GuildMasterInactivityArguments, List<GuildMasterInactivityResult>>(this._targetAppId, GetMethodName(nameof(this.RemoveInactiveGuildMastersAsync)), new GuildMasterInactivityArguments(inactivityLimit, maximumGuilds)).ConfigureAwait(false);
+            return await this._daprClient.InvokeMethodAsync<GuildMasterInactivityArguments, List<GuildMasterInactivityResult>>(this._targetAppId, GetMethodName(nameof(this.RemoveInactiveGuildMastersAsync)), new GuildMasterInactivityArguments(inactivityLimit, maximumGuilds, dissolveWithoutHeir)).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

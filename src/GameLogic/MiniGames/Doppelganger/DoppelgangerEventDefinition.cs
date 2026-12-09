@@ -101,6 +101,27 @@ public class DoppelgangerEventDefinition
     public IList<DoppelgangerMonsterScaling> MonsterScalings { get; set; } = new List<DoppelgangerMonsterScaling>();
 
     /// <summary>
+    /// Gets or sets an additional multiplier for the health, damage and defense of all monsters,
+    /// on top of the <see cref="MonsterScalings"/>.
+    /// </summary>
+    /// <remarks>
+    /// A configuration which was saved before this property existed reads it as 0, which counts as 1.
+    /// </remarks>
+    public float DifficultyMultiplier { get; set; } = 1;
+
+    /// <summary>
+    /// Gets or sets the time which has to pass after the last game of any party ended, before another
+    /// party can start a game. While a game runs, only the members of its party can enter.
+    /// <see cref="TimeSpan.Zero"/> lets every party start its own game at any time, like the original.
+    /// </summary>
+    public TimeSpan Cooldown { get; set; }
+
+    /// <summary>
+    /// Gets the effective <see cref="DifficultyMultiplier"/>.
+    /// </summary>
+    internal float EffectiveDifficultyMultiplier => this.DifficultyMultiplier > 0 ? this.DifficultyMultiplier : 1;
+
+    /// <summary>
     /// Gets or sets the monsters which leave interim reward chests behind when they die.
     /// </summary>
     public IList<MonsterDefinition> InterimChestMonsters { get; set; } = new List<MonsterDefinition>();

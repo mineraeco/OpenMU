@@ -3414,5 +3414,32 @@ namespace MUnique.OpenMU.GameLogic.Properties {
                 return ResourceManager.GetString("OfflineLevelingTimeLeft", resourceCulture);
             }
         }
+        /// <summary>
+        ///   Looks up a localized string similar to The Doppelganger can be started again in {0} minutes..
+        /// </summary>
+        public static string DoppelgangerCooldownFormat {
+            get {
+                return ResourceManager.GetString("DoppelgangerCooldownFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Another party is in the Doppelganger. Try again after it ended..
+        /// </summary>
+        public static string DoppelgangerOccupied {
+            get {
+                return ResourceManager.GetString("DoppelgangerOccupied", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to You placed {0} in this Devil Square and won {1} WCoin..
+        /// </summary>
+        public static string DevilSquareWCoinRewardFormat {
+            get {
+                return ResourceManager.GetString("DevilSquareWCoinRewardFormat", resourceCulture);
+            }
+        }
+        
     }
 }

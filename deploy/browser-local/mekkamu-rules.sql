@@ -6,7 +6,7 @@ WHERE "Id"='195474d6-59a2-4033-9c30-8628ecc0097e';
 
 CREATE TEMP TABLE previous_rules ON COMMIT DROP AS
 SELECT p."Id",p."IsActive",p."CustomConfiguration"::jsonb AS rules FROM config."PlugInConfiguration" p JOIN mekka_config c ON c.id=p."GameConfigurationId"
-WHERE "TypeId" IN ('6a9d585d-79d7-4674-b6ea-7e87392fa501','0f1e2d3c-4b5a-6978-8c7d-6e5f4a3b2c1d');
+WHERE "TypeId" IN ('6a9d585d-79d7-4674-b6ea-7e87392fa501','0f1e2d3c-4b5a-6978-8c7d-6e5f4a3b2c1d','b3f5d1a8-6c24-4e79-9a0d-8f17c2e5b346');
 CREATE TEMP TABLE changed_data (n int) ON COMMIT DROP;
 WITH changed AS (
  UPDATE config."GameConfiguration" SET "ExperienceRate"=100
@@ -30,6 +30,15 @@ SELECT counter.id::uuid,c.id,counter.name,counter.description FROM mekka_config 
  ('744ec69f-b6a7-41c5-af6f-fa6df221723b','Offline Leveling Day','Calendar day number of the last offline leveling.'),
  ('2ad3577c-7799-4b77-bb7c-3f35e954a1a8','Offline Leveling Seconds','Seconds of offline leveling on the offline leveling day.')
 ) counter(id,name,description) ON CONFLICT ("Id") DO NOTHING;
+
+-- A guild master away for 7 days hands the guild over: assistant, battle master, then the member with the most resets.
+-- Only members seen in the last 7 days can take over; without one the guild stays as it is.
+UPDATE config."PlugInConfiguration" SET "IsActive"=true,
+ "CustomConfiguration"=(COALESCE(NULLIF("CustomConfiguration", '')::jsonb, '{}'::jsonb)
+  || '{"InactiveDays":7,"CheckInterval":"01:00:00","MaximumGuildsPerCheck":10,"DissolveGuildsWithoutHeir":false}'::jsonb)::text
+ WHERE "GameConfigurationId" IN (SELECT id FROM mekka_config) AND "TypeId"='b3f5d1a8-6c24-4e79-9a0d-8f17c2e5b346'
+   AND ("IsActive" IS DISTINCT FROM true OR NOT COALESCE(NULLIF("CustomConfiguration", '')::jsonb, '{}'::jsonb)
+        @> '{"InactiveDays":7,"CheckInterval":"01:00:00","MaximumGuildsPerCheck":10,"DissolveGuildsWithoutHeir":false}'::jsonb);
 
 UPDATE config."PlugInConfiguration" SET "IsActive"=true,
  "CustomConfiguration"=(COALESCE(NULLIF("CustomConfiguration", '')::jsonb, '{}'::jsonb) || '{"RemoveExpiredItems":true}'::jsonb)::text

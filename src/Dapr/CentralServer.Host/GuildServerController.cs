@@ -189,7 +189,7 @@ public class GuildServerController : ControllerBase
     [HttpPost(nameof(IGuildServer.RemoveInactiveGuildMastersAsync))]
     public ValueTask<IReadOnlyList<GuildMasterInactivityResult>> RemoveInactiveGuildMastersAsync([FromBody] GuildMasterInactivityArguments data)
     {
-        return this._guildServer.RemoveInactiveGuildMastersAsync(data.InactivityLimit, data.MaximumGuilds);
+        return this._guildServer.RemoveInactiveGuildMastersAsync(data.InactivityLimit, data.MaximumGuilds, data.DissolveWithoutHeir);
     }
 
     /// <summary>

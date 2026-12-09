@@ -50,7 +50,7 @@ public class GuildMasterInactivityPlugIn : IPeriodicTaskPlugIn, ISupportCustomCo
         try
         {
             // The guild server logs what it does.
-            await gameServerContext.GuildServer.RemoveInactiveGuildMastersAsync(TimeSpan.FromDays(configuration.InactiveDays), configuration.MaximumGuildsPerCheck).ConfigureAwait(false);
+            await gameServerContext.GuildServer.RemoveInactiveGuildMastersAsync(TimeSpan.FromDays(configuration.InactiveDays), configuration.MaximumGuildsPerCheck, configuration.DissolveGuildsWithoutHeir).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

@@ -29,6 +29,26 @@ public sealed class DevilSquareContext : MiniGameContext
     {
     }
 
+    /// <summary>
+    /// Gets the finishers of the ended game with their rank and score, best first.
+    /// It's empty until the game ended.
+    /// </summary>
+    public IReadOnlyList<(Player Player, int Rank, int Score)> Ranking { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the current score of the character of the player in this game.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    /// <returns>The score, or 0 if the player doesn't play in this game.</returns>
+    public int GetScore(Player player) => this._gameStates.TryGetValue(player.Name, out var state) ? state.Score : 0;
+
+    /// <summary>
+    /// Gets the scores of all characters of this game, best first.
+    /// </summary>
+    /// <returns>The names and scores.</returns>
+    public IReadOnlyList<(string Name, int Score)> GetScores()
+        => this._gameStates.Select(pair => (pair.Key, pair.Value.Score)).OrderByDescending(entry => entry.Score).ToList();
+
     /// <inheritdoc />
     protected override void OnMonsterDied(object? sender, DeathInformation e)
     {
@@ -78,6 +98,7 @@ public sealed class DevilSquareContext : MiniGameContext
         }
 
         this._highScoreTable = scoreList.AsReadOnly();
+        this.Ranking = sortedFinishers.Select(state => (state.Player, state.Rank, state.Score)).ToList();
 
         await this.SaveRankingAsync(sortedFinishers.Select(state => (state.Rank, state.Player.SelectedCharacter!, state.Score))).ConfigureAwait(false);
         await base.GameEndedAsync(finishers).ConfigureAwait(false);

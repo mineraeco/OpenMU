@@ -370,7 +370,7 @@ public class GuildServer : IGuildServer
     }
 
     /// <inheritdoc/>
-    public async ValueTask<IReadOnlyList<GuildMasterInactivityResult>> RemoveInactiveGuildMastersAsync(TimeSpan inactivityLimit, int maximumGuilds)
+    public async ValueTask<IReadOnlyList<GuildMasterInactivityResult>> RemoveInactiveGuildMastersAsync(TimeSpan inactivityLimit, int maximumGuilds, bool dissolveWithoutHeir = true)
     {
         var results = new List<GuildMasterInactivityResult>();
         if (inactivityLimit <= TimeSpan.Zero || maximumGuilds <= 0)
@@ -403,7 +403,7 @@ public class GuildServer : IGuildServer
                     continue;
                 }
 
-                if (await this.HandleInactiveGuildMasterAsync(members, master!, now, inactivityLimit).ConfigureAwait(false) is { } result)
+                if (await this.HandleInactiveGuildMasterAsync(members, master!, now, inactivityLimit, dissolveWithoutHeir).ConfigureAwait(false) is { } result)
                 {
                     results.Add(result);
                 }
@@ -1341,12 +1341,13 @@ public class GuildServer : IGuildServer
                && entry.ServerId != OfflineServerId;
     }
 
-    private async ValueTask<GuildMasterInactivityResult?> HandleInactiveGuildMasterAsync(IReadOnlyList<GuildMemberActivity> members, GuildMemberActivity master, DateTime now, TimeSpan inactivityLimit)
+    private async ValueTask<GuildMasterInactivityResult?> HandleInactiveGuildMasterAsync(IReadOnlyList<GuildMemberActivity> members, GuildMemberActivity master, DateTime now, TimeSpan inactivityLimit, bool dissolveWithoutHeir)
     {
         var inactivity = now - master.LastSeen;
         var heir = members
             .Where(member => member.CharacterId != master.CharacterId && member.Position != GuildPosition.GuildMaster && this.IsActive(member, now, inactivityLimit))
             .OrderBy(member => GetHeirRank(member.Position))
+            .ThenByDescending(member => member.Resets)
             .ThenByDescending(member => member.LastSeen)
             .ThenBy(member => member.CharacterName, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault();
@@ -1368,6 +1369,12 @@ public class GuildServer : IGuildServer
 
             this._logger.LogInformation("Guild {GuildName}: the master {MasterName} was inactive for {Days:0.0} days. The leadership was transferred to {HeirName}.", master.GuildName, master.CharacterName, inactivity.TotalDays, heir.CharacterName);
             return new GuildMasterInactivityResult(master.GuildName, master.CharacterName, heir.CharacterName, inactivity);
+        }
+
+        if (!dissolveWithoutHeir)
+        {
+            this._logger.LogDebug("Guild {GuildName}: the master {MasterName} is inactive, but no member is active to take over. The guild is kept.", master.GuildName, master.CharacterName);
+            return null;
         }
 
         // Without an active member, the guild is dissolved: the master leaves, which deletes the guild.

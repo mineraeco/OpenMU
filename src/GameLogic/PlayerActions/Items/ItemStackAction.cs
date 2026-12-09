@@ -4,6 +4,7 @@
 
 namespace MUnique.OpenMU.GameLogic.PlayerActions.Items;
 
+using MUnique.OpenMU.DataModel.Configuration.Items;
 using MUnique.OpenMU.GameLogic.Views.Inventory;
 
 /// <summary>
@@ -39,7 +40,7 @@ public class ItemStackAction
             return;
         }
 
-        var jewels = player.Inventory.Items.Where(item => item.Definition == mix.SingleJewel).Take(stackSize).ToList();
+        var jewels = player.Inventory.Items.Where(item => IsSame(item.Definition, mix.SingleJewel)).Take(stackSize).ToList();
         if (jewels.Count == stackSize)
         {
             var fee = GetCombineFee(stackSize);
@@ -97,7 +98,7 @@ public class ItemStackAction
             return;
         }
 
-        if (stacked.Definition != mix.MixedJewel)
+        if (!IsSame(stacked.Definition, mix.MixedJewel))
         {
             await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.SelectedItemIsNotStackedJewel)).ConfigureAwait(false);
             return;
@@ -135,6 +136,17 @@ public class ItemStackAction
     }
 
     private static int GetCombineFee(byte stackSize) => (stackSize / 10) * CombineFeePerTen;
+
+    /// <summary>
+    /// Determines whether the item definition is the wanted one. Items which were created by another persistence
+    /// context (e.g. the change of a trade) can reference another instance of the same definition until the next login,
+    /// so the definitions are compared by their item group and number.
+    /// </summary>
+    private static bool IsSame(ItemDefinition? definition, ItemDefinition? wanted)
+    {
+        return definition is not null && wanted is not null
+            && (ReferenceEquals(definition, wanted) || (definition.Group == wanted.Group && definition.Number == wanted.Number));
+    }
 
     private bool IsCorrectNpcOpened(Player player)
     {

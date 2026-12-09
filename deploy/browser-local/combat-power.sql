@@ -207,6 +207,12 @@ REVOKE ALL ON FUNCTION mu_plugins.character_combat_power(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mu_plugins.character_combat_power(uuid) TO guild;
 REVOKE ALL ON FUNCTION mu_plugins.cp_capture(text[]), mu_plugins.cp_loadout(uuid), mu_plugins.cp_mark(uuid[]), mu_plugins.cp_changed(),mu_plugins.combat_leaderboard(uuid,smallint[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mu_plugins.combat_leaderboard(uuid,smallint[]) TO guild;
+-- The portal's CP page reads the in-game board (without an own character).
+DO $$ BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname='mekka_portal') THEN
+        GRANT EXECUTE ON FUNCTION mu_plugins.combat_leaderboard(uuid,smallint[]) TO mekka_portal;
+    END IF;
+END $$;
 DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='mekkamu_cp') THEN CREATE ROLE mekkamu_cp NOLOGIN; END IF;
 END $$;

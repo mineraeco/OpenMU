@@ -48,6 +48,7 @@ public class GuildContext : DbContext
         modelBuilder.Entity<GuildMember>().Ignore(m => m.Character);
         modelBuilder.Entity<CharacterName>().HasKey(f => f.Id);
         modelBuilder.Entity<AccountLastSeen>().HasKey(a => a.Id);
+        modelBuilder.Entity<CharacterStatValue>().HasKey(a => a.Id);
 
         modelBuilder.UseGuidV7Ids();
     }

@@ -1269,4 +1269,13 @@ Inventory Extensions: {18}</value>
   <data name="OfflineLevelingTimeLeft" xml:space="preserve">
     <value>Offline leveling time left today: {0}h {1:00}min.</value>
   </data>
+  <data name="DoppelgangerCooldownFormat" xml:space="preserve">
+    <value>The Doppelganger can be started again in {0} minutes.</value>
+  </data>
+  <data name="DoppelgangerOccupied" xml:space="preserve">
+    <value>Another party is in the Doppelganger. Try again after it ended.</value>
+  </data>
+  <data name="DevilSquareWCoinRewardFormat" xml:space="preserve">
+    <value>You placed {0} in this Devil Square and won {1} WCoin.</value>
+  </data>
 </root>

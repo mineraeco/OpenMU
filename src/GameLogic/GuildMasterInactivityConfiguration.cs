@@ -24,4 +24,10 @@ public class GuildMasterInactivityConfiguration
     /// Gets or sets the maximum number of guilds which are handled by one check. The remaining ones are handled by the next checks.
     /// </summary>
     public int MaximumGuildsPerCheck { get; set; } = 3;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a guild whose master is inactive and which has no active member to take over is dissolved.
+    /// Otherwise, the guild is kept until a member becomes active again.
+    /// </summary>
+    public bool DissolveGuildsWithoutHeir { get; set; } = true;
 }

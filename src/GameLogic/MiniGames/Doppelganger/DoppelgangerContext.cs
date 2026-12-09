@@ -101,6 +101,7 @@ public sealed class DoppelgangerContext : MiniGameContext
 
         // The definition is resolved once, so that a configuration change doesn't affect a running game.
         this._definition = GetEventDefinition(gameContext);
+        DoppelgangerCooldown.GameCreated(this);
         var mapNumber = (short)this.Map.MapId;
         this._path = this._definition.Paths.FirstOrDefault(path => path.MapNumber == mapNumber)?.Areas ?? [];
     }
@@ -297,6 +298,12 @@ public sealed class DoppelgangerContext : MiniGameContext
     {
         await base.OnObjectAddedToMapAsync(args).ConfigureAwait(false);
 
+        // Players which enter before the start see how long it takes until the game starts.
+        if (args.Object is Player waitingPlayer && this.State != MiniGameState.Playing && this.PlannedStartUtc is { } plannedStart)
+        {
+            await ShowTimeUntilStartAsync(waitingPlayer, DoppelgangerState.Waiting, plannedStart).ConfigureAwait(false);
+        }
+
         // Players which are added while playing rejoined the game after they lost their connection.
         // The play info is sent periodically, but the state and the goal count only when they change.
         if (args.Object is Player player && this.State == MiniGameState.Playing)
@@ -353,7 +360,42 @@ public sealed class DoppelgangerContext : MiniGameContext
         await base.GameEndedAsync(finishers).ConfigureAwait(false);
     }
 
-    private static DoppelgangerEventDefinition GetEventDefinition(IGameContext gameContext)
+    /// <inheritdoc />
+    protected override async ValueTask CloseEntranceAsync()
+    {
+        await base.CloseEntranceAsync().ConfigureAwait(false);
+        if (this.PlannedStartUtc is { } plannedStart)
+        {
+            await this.ForEachPlayerAsync(player => ShowTimeUntilStartAsync(player, DoppelgangerState.Ready, plannedStart).AsTask()).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async ValueTask DisposeAsyncCore()
+    {
+        DoppelgangerCooldown.GameEnded(this);
+        await base.DisposeAsyncCore().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Shows the state before the start and the time until the start, as the remaining time of the play info.
+    /// </summary>
+    private static ValueTask ShowTimeUntilStartAsync(Player player, DoppelgangerState state, DateTime plannedStart)
+    {
+        var untilStart = plannedStart - DateTime.UtcNow;
+        return player.InvokeViewPlugInAsync<IDoppelgangerEventViewPlugIn>(async p =>
+        {
+            await p.ShowStateAsync(state).ConfigureAwait(false);
+            await p.ShowPlayInfoAsync(untilStart > TimeSpan.Zero ? untilStart : TimeSpan.Zero, []).ConfigureAwait(false);
+        });
+    }
+
+    /// <summary>
+    /// Gets the configured definition of the event, or the default one.
+    /// </summary>
+    /// <param name="gameContext">The game context.</param>
+    /// <returns>The definition of the event.</returns>
+    internal static DoppelgangerEventDefinition GetEventDefinition(IGameContext gameContext)
     {
         return gameContext.FeaturePlugIns.GetPlugIn<DoppelgangerFeaturePlugIn>()?.Configuration
                ?? DoppelgangerEventDefinition.CreateDefault(gameContext.Configuration);
@@ -746,17 +788,18 @@ public sealed class DoppelgangerContext : MiniGameContext
             .Select(player => (int)((player.Attributes?[Stats.Level] ?? 0) + (player.Attributes?[Stats.MasterLevel] ?? 0)))
             .DefaultIfEmpty(1)
             .Max();
+        var difficulty = this._definition.EffectiveDifficultyMultiplier;
         if (this._definition.GetMonsterScaling(playerLevel) is not { } scaling)
         {
-            return MonsterMultipliers.None;
+            return new MonsterMultipliers(1, difficulty, difficulty, difficulty);
         }
 
         var index = Math.Clamp(players.Count, 1, 5) - 1;
         var multipliers = new MonsterMultipliers(
             GetMultiplier(scaling.LevelMultipliers, index),
-            GetMultiplier(scaling.HealthMultipliers, index),
-            GetMultiplier(scaling.DamageMultipliers, index),
-            GetMultiplier(scaling.DefenseMultipliers, index));
+            GetMultiplier(scaling.HealthMultipliers, index) * difficulty,
+            GetMultiplier(scaling.DamageMultipliers, index) * difficulty,
+            GetMultiplier(scaling.DefenseMultipliers, index) * difficulty);
         this.Logger.LogDebug("{context}: Monster multipliers for player level {playerLevel} and {playerCount} players: {multipliers}", this, playerLevel, players.Count, multipliers);
         return multipliers;
 
