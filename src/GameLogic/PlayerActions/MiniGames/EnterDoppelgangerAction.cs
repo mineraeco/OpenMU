@@ -51,7 +51,7 @@ public class EnterDoppelgangerAction
         {
             // A new game for the party: only when no other party plays and the cooldown passed.
             var cooldown = DoppelgangerContext.GetEventDefinition(player.GameContext).Cooldown;
-            switch (DoppelgangerCooldown.GetTimeUntilNextGame(cooldown))
+            switch (MiniGameCooldown.Doppelganger.GetTimeUntilNextGame(cooldown))
             {
                 case null:
                     await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.DoppelgangerOccupied)).ConfigureAwait(false);

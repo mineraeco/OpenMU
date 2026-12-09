@@ -399,6 +399,19 @@ WITH updated AS (
  RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM updated;
 
+-- Imperial Guardian cooldown (ImperialGuardianFeaturePlugIn configuration; since alpha-1.3.8): a party can
+-- only start a game one hour after the last game of any party ended (the party inside can still let its
+-- members in).
+WITH updated AS (
+ UPDATE config."PlugInConfiguration" p SET "CustomConfiguration" =
+   regexp_replace(regexp_replace(p."CustomConfiguration", '\s*"Cooldown": *("[^"]*"|[0-9.]+),', '', 'g'),
+     '^\{\s*"\$id": *"[^"]*",', '\&
+  "Cooldown": "01:00:00",')
+ WHERE p."TypeId" = '7e3b9c15-2d84-4f60-a1b7-5c9e0d6f2a38' AND p."CustomConfiguration" LIKE '{%'
+   AND p."CustomConfiguration" NOT LIKE '%"Cooldown": "01:00:00",%'
+ RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
 -- Doppelganger chests (Compensation Box 541, Golden Compensation Box 542): each roll picks one of
 -- 2% Talisman of Chaos Assembly, 5% Talisman of Luck, 13% a +2 jewel bundle (30), 20% a +1 bundle
 -- (20), 25% a +0 bundle (10) and 35% one loose jewel. Bundles and jewels are the Lahap ones
@@ -513,5 +526,24 @@ WITH added AS (
  INSERT INTO config."MonsterDefinitionDropItemGroup" ("MonsterDefinitionId","DropItemGroupId")
  SELECT monster, bag FROM hunt_ig_bosses ON CONFLICT DO NOTHING RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM added;
+
+-- Imperial Guardian zone mini-bosses (512 Quarter Master, 513 Combat Instructor, 514 Aticle's Head,
+-- 515 Dark Ghost, 516 Banshee, 517 Head Mounter; since alpha-1.3.8): each always drops one loose jewel of
+-- the bosses' first group, besides its own roll (the Sign of Lord).
+CREATE TEMP TABLE hunt_ig_minibosses ON COMMIT DROP AS
+SELECT DISTINCT m."Id" AS monster, p.bag
+FROM hunt_ig_prizes p JOIN config."MonsterDefinition" m ON m."GameConfigurationId" = p.cfg AND m."Number" BETWEEN 512 AND 517
+WHERE p.chance >= 1.0;
+
+WITH updated AS (
+ UPDATE config."MonsterDefinition" m SET "NumberOfMaximumItemDrops" = 2
+ WHERE m."Id" IN (SELECT monster FROM hunt_ig_minibosses) AND m."NumberOfMaximumItemDrops" < 2 RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH added AS (
+ INSERT INTO config."MonsterDefinitionDropItemGroup" ("MonsterDefinitionId","DropItemGroupId")
+ SELECT monster, bag FROM hunt_ig_minibosses ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
 SELECT CASE WHEN EXISTS(SELECT FROM hunt_changed) THEN 1 ELSE 0 END;
 COMMIT;

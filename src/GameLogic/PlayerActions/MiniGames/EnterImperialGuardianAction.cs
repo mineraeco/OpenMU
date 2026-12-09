@@ -5,6 +5,7 @@
 namespace MUnique.OpenMU.GameLogic.PlayerActions.MiniGames;
 
 using MUnique.OpenMU.GameLogic.Attributes;
+using MUnique.OpenMU.GameLogic.MiniGames;
 using MUnique.OpenMU.GameLogic.MiniGames.ImperialGuardian;
 using MUnique.OpenMU.GameLogic.Views.Inventory;
 
@@ -77,6 +78,22 @@ public class EnterImperialGuardianAction
             await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.ImperialGuardianLevelTooLow), definition.MinimumCharacterLevel).ConfigureAwait(false);
             await ShowResultAsync(player, ImperialGuardianEnterResult.CharacterLevelTooLow, day).ConfigureAwait(false);
             return;
+        }
+
+        if (player.GameContext.MiniGames.TryGetRunningMiniGame(definition, player) is null)
+        {
+            // A new game for the party: only when no other party plays and the cooldown passed.
+            switch (MiniGameCooldown.ImperialGuardian.GetTimeUntilNextGame(eventDefinition.Cooldown))
+            {
+                case null:
+                    await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.ImperialGuardianOccupied)).ConfigureAwait(false);
+                    await ShowResultAsync(player, ImperialGuardianEnterResult.Full, day).ConfigureAwait(false);
+                    return;
+                case { } remaining when remaining > TimeSpan.Zero:
+                    await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.ImperialGuardianCooldownFormat), (int)Math.Ceiling(remaining.TotalMinutes)).ConfigureAwait(false);
+                    await ShowResultAsync(player, ImperialGuardianEnterResult.NotOpen, day).ConfigureAwait(false);
+                    return;
+            }
         }
 
         await this._enterAction.TryEnterMiniGameAsync(player, MiniGameType.ImperialGuardian, day, UndefinedTicketSlot).ConfigureAwait(false);

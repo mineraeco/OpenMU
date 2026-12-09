@@ -43,6 +43,13 @@ public class ImperialGuardianEventDefinition
     public bool IsPartyRequired { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets the time which has to pass after the last game of any party ended, before another
+    /// party can start a game. While a game runs, only the members of its party can enter.
+    /// <see cref="TimeSpan.Zero"/> lets every party start its own game at any time, like the original.
+    /// </summary>
+    public TimeSpan Cooldown { get; set; }
+
+    /// <summary>
     /// Gets or sets a fixed day of the week (1 = monday, ..., 7 = sunday) for the event, e.g. for testing.
     /// When it's 0, the current day of the week of the server is used.
     /// </summary>

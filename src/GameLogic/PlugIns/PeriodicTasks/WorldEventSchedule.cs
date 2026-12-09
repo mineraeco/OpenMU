@@ -87,12 +87,12 @@ public static class WorldEventSchedule
 
         if (games.Contains(MiniGameType.Doppelganger) && context.FeaturePlugIns.GetPlugIn<DoppelgangerFeaturePlugIn>() is not null)
         {
-            result.Add(new("Doppelganger", string.Empty, GetGamePhase(context, MiniGameType.Doppelganger, WorldEventPhase.Ticket)));
+            result.Add(GetTicketGameEntry(context, "Doppelganger", MiniGameType.Doppelganger, MiniGameCooldown.Doppelganger, DoppelgangerContext.GetEventDefinition(context).Cooldown, utcNow));
         }
 
         if (games.Contains(MiniGameType.ImperialGuardian) && context.FeaturePlugIns.GetPlugIn<ImperialGuardianFeaturePlugIn>() is not null)
         {
-            result.Add(new("ImperialGuardian", string.Empty, GetGamePhase(context, MiniGameType.ImperialGuardian, WorldEventPhase.Ticket)));
+            result.Add(GetTicketGameEntry(context, "ImperialGuardian", MiniGameType.ImperialGuardian, MiniGameCooldown.ImperialGuardian, ImperialGuardianFeaturePlugIn.GetEventDefinition(context).Cooldown, utcNow));
         }
 
         if (LuckyCoinFeaturePlugIn.GetActiveConfiguration(context) is { } coins)
@@ -137,6 +137,21 @@ public static class WorldEventSchedule
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Gets the entry of a game which a party starts with a ticket. During its cooldown it's scheduled
+    /// for the end of the cooldown, so that it can be favorited for a reminder.
+    /// </summary>
+    private static WorldEventEntry GetTicketGameEntry(IGameContext context, string key, MiniGameType type, MiniGameCooldown cooldown, TimeSpan duration, DateTime utcNow)
+    {
+        var phase = GetGamePhase(context, type, WorldEventPhase.Ticket);
+        if (phase == WorldEventPhase.Ticket && cooldown.GetTimeUntilNextGame(duration) is { } remaining && remaining > TimeSpan.Zero)
+        {
+            return new(key, string.Empty, WorldEventPhase.Scheduled, utcNow + remaining);
+        }
+
+        return new(key, string.Empty, phase);
     }
 
     private static WorldEventPhase GetGamePhase(IGameContext context, MiniGameType type, WorldEventPhase idle)

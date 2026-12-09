@@ -3424,6 +3424,24 @@ namespace MUnique.OpenMU.GameLogic.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The Imperial Guardian can be started again in {0} minutes..
+        /// </summary>
+        public static string ImperialGuardianCooldownFormat {
+            get {
+                return ResourceManager.GetString("ImperialGuardianCooldownFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Another party is in the Imperial Guardian. Try again after it ended..
+        /// </summary>
+        public static string ImperialGuardianOccupied {
+            get {
+                return ResourceManager.GetString("ImperialGuardianOccupied", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Another party is in the Doppelganger. Try again after it ended..
         /// </summary>
         public static string DoppelgangerOccupied {

@@ -84,42 +84,16 @@ public class DefaultDropGenerator : IDropGenerator
             && (rewardStrategy.MapNumber is not { } requiredMap || requiredMap == map.Number)
             && rewardStrategy.CreateReward(player.GameContext.Configuration) is { } reward)
         {
-            return ([reward], null);
+            if (!rewardStrategy.KeepsNormalDrops)
+            {
+                return ([reward], null);
+            }
+
+            var (normalItems, normalMoney) = await this.GenerateNormalDropsAsync(monster, gainedExperience, player, character, map).ConfigureAwait(false);
+            return (normalItems.Prepend(reward), normalMoney);
         }
 
-        using var l = await this._lock.LockAsync().ConfigureAwait(false);
-        this._guaranteedDropGroups.Clear();
-        this._chanceDropGroups.Clear();
-
-        if (monster.ObjectKind == NpcObjectKind.Destructible)
-        {
-            this.PartitionDropGroups(monster.DropItemGroups ?? []);
-        }
-        else
-        {
-            this.PartitionDropGroups(monster.DropItemGroups ?? []);
-            this.PartitionDropGroups(character.DropItemGroups ?? [], monster);
-            this.PartitionDropGroups(map.DropItemGroups ?? [], monster);
-            this.PartitionDropGroups(await GetQuestItemGroupsAsync(player).ConfigureAwait(false) ?? [], monster);
-        }
-
-        if (monster.DropsNoZen)
-        {
-            this._guaranteedDropGroups.RemoveAll(static group => group.ItemType == SpecialItemType.Money);
-            this._chanceDropGroups.RemoveAll(static group => group.ItemType == SpecialItemType.Money);
-        }
-
-        uint money = 0;
-        var itemDropRate = 1.0 + (player.Attributes?[Stats.BonusItemDropRate] ?? 0);
-        var (droppedItems, moneyResult) = this.GenerateDrops(monster, gainedExperience, itemDropRate);
-        if (moneyResult > 0)
-        {
-            money = moneyResult;
-        }
-
-        this._guaranteedDropGroups.Clear();
-        this._chanceDropGroups.Clear();
-        return (droppedItems ?? Enumerable.Empty<Item>(), money > 0 ? money : null);
+        return await this.GenerateNormalDropsAsync(monster, gainedExperience, player, character, map).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -307,6 +281,43 @@ public class DefaultDropGenerator : IDropGenerator
     private static double GetChance(DropItemGroup group, double itemDropRate)
     {
         return group.ItemType == SpecialItemType.Money ? group.Chance : group.Chance * itemDropRate;
+    }
+
+    private async ValueTask<(IEnumerable<Item> Items, uint? Money)> GenerateNormalDropsAsync(MonsterDefinition monster, int gainedExperience, Player player, Character character, GameMapDefinition map)
+    {
+        using var l = await this._lock.LockAsync().ConfigureAwait(false);
+        this._guaranteedDropGroups.Clear();
+        this._chanceDropGroups.Clear();
+
+        if (monster.ObjectKind == NpcObjectKind.Destructible)
+        {
+            this.PartitionDropGroups(monster.DropItemGroups ?? []);
+        }
+        else
+        {
+            this.PartitionDropGroups(monster.DropItemGroups ?? []);
+            this.PartitionDropGroups(character.DropItemGroups ?? [], monster);
+            this.PartitionDropGroups(map.DropItemGroups ?? [], monster);
+            this.PartitionDropGroups(await GetQuestItemGroupsAsync(player).ConfigureAwait(false) ?? [], monster);
+        }
+
+        if (monster.DropsNoZen)
+        {
+            this._guaranteedDropGroups.RemoveAll(static group => group.ItemType == SpecialItemType.Money);
+            this._chanceDropGroups.RemoveAll(static group => group.ItemType == SpecialItemType.Money);
+        }
+
+        uint money = 0;
+        var itemDropRate = 1.0 + (player.Attributes?[Stats.BonusItemDropRate] ?? 0);
+        var (droppedItems, moneyResult) = this.GenerateDrops(monster, gainedExperience, itemDropRate);
+        if (moneyResult > 0)
+        {
+            money = moneyResult;
+        }
+
+        this._guaranteedDropGroups.Clear();
+        this._chanceDropGroups.Clear();
+        return (droppedItems ?? Enumerable.Empty<Item>(), money > 0 ? money : null);
     }
 
     private (IList<Item>? Items, uint Money) GenerateDrops(MonsterDefinition monster, int gainedExperience, double itemDropRate)

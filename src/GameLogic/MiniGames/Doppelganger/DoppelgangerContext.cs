@@ -101,7 +101,7 @@ public sealed class DoppelgangerContext : MiniGameContext
 
         // The definition is resolved once, so that a configuration change doesn't affect a running game.
         this._definition = GetEventDefinition(gameContext);
-        DoppelgangerCooldown.GameCreated(this);
+        MiniGameCooldown.Doppelganger.GameCreated(this);
         var mapNumber = (short)this.Map.MapId;
         this._path = this._definition.Paths.FirstOrDefault(path => path.MapNumber == mapNumber)?.Areas ?? [];
     }
@@ -332,6 +332,8 @@ public sealed class DoppelgangerContext : MiniGameContext
     /// <inheritdoc />
     protected override async ValueTask GameEndedAsync(ICollection<Player> finishers)
     {
+        // The cooldown starts when the game ends, not when its players left the map.
+        MiniGameCooldown.Doppelganger.GameEnded(this);
         this._pathMonsters.Clear();
         this._iceWalkers.Clear();
         this._interimChests.Clear();
@@ -373,7 +375,8 @@ public sealed class DoppelgangerContext : MiniGameContext
     /// <inheritdoc />
     protected override async ValueTask DisposeAsyncCore()
     {
-        DoppelgangerCooldown.GameEnded(this);
+        // In case the game was disposed before it ended.
+        MiniGameCooldown.Doppelganger.GameEnded(this);
         await base.DisposeAsyncCore().ConfigureAwait(false);
     }
 

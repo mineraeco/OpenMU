@@ -1278,4 +1278,10 @@ Extensões de inventário: {18}</value>
   <data name="DevilSquareWCoinRewardFormat" xml:space="preserve">
     <value>Você ficou em {0}º lugar neste Devil Square e ganhou {1} WCoin.</value>
   </data>
+  <data name="ImperialGuardianCooldownFormat" xml:space="preserve">
+    <value>O Imperial Guardian poderá ser iniciado de novo em {0} minutos.</value>
+  </data>
+  <data name="ImperialGuardianOccupied" xml:space="preserve">
+    <value>Outra party está no Imperial Guardian. Tente de novo depois que ela terminar.</value>
+  </data>
 </root>

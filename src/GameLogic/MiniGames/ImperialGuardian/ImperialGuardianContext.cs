@@ -69,6 +69,7 @@ public sealed class ImperialGuardianContext : MiniGameContext
 
         // The definition is resolved once, so that a configuration change doesn't affect a running game.
         this._definition = ImperialGuardianFeaturePlugIn.GetEventDefinition(gameContext);
+        MiniGameCooldown.ImperialGuardian.GameCreated(this);
         this.Day = definition.GameLevel;
         this.ZoneCount = Math.Max(1, this.Map.Definition.MonsterSpawns
             .Where(spawn => spawn.SpawnTrigger == SpawnTrigger.OnceAtWaveStart && spawn.WaveNumber / 10 == this.Day)
@@ -146,9 +147,19 @@ public sealed class ImperialGuardianContext : MiniGameContext
     /// <inheritdoc />
     protected override async ValueTask GameEndedAsync(ICollection<Player> finishers)
     {
+        // The cooldown starts when the game ends, not when its players left the map.
+        MiniGameCooldown.ImperialGuardian.GameEnded(this);
         await base.GameEndedAsync(finishers).ConfigureAwait(false);
         this._gates.Clear();
         this._zoneMonsters.Clear();
+    }
+
+    /// <inheritdoc />
+    protected override async ValueTask DisposeAsyncCore()
+    {
+        // In case the game was disposed before it ended.
+        MiniGameCooldown.ImperialGuardian.GameEnded(this);
+        await base.DisposeAsyncCore().ConfigureAwait(false);
     }
 
     private static void Multiply(AttackableNpcBase npc, AttributeDefinition attribute, float multiplier)
