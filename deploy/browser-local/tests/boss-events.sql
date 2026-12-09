@@ -13,9 +13,9 @@ BEGIN
     JOIN config."GameMapDefinition" map ON map."Id" = a."GameMapId"
     JOIN config."MonsterDefinition" m ON m."Id" = a."MonsterDefinitionId"
     WHERE map."GameConfigurationId" = game AND (map."Number",m."Number") IN
-        ((24,161),(25,181),(26,189),(27,197),(28,267),(29,338),(36,275));
-    IF waits IS DISTINCT FROM ARRAY['1h','1h','1h','1h','1h','90 minutes','2h']::interval[] THEN
-        RAISE EXCEPTION 'Unexpected Kalima respawns: %', waits;
+        ((24,161),(25,181),(26,189),(27,197),(28,267),(29,338),(31,295),(36,275));
+    IF waits IS DISTINCT FROM ARRAY['1h','1h','1h','1h','1h','90 minutes','2h','2h']::interval[] THEN
+        RAISE EXCEPTION 'Unexpected Kalima and Erohim respawns: %', waits;
     END IF;
 
     IF NOT EXISTS (

@@ -6,12 +6,13 @@ CREATE TEMP TABLE hunt_config ON COMMIT DROP AS
 SELECT "GameConfigurationId" AS id FROM config."AttributeDefinition"
 WHERE "Id"='195474d6-59a2-4033-9c30-8628ecc0097e';
 
--- Kalima's countdown begins when the map schedules the dead monster's respawn.
+-- Kalima's countdown begins when the map schedules the dead monster's respawn. Erohim of the
+-- Land of Trials follows Kalima 7 and returns two hours after his death.
 WITH updated AS (
  UPDATE config."MonsterDefinition" m SET "RespawnDelay" = boss.delay
  FROM hunt_config c, (VALUES (161, interval '1 hour'), (181, interval '1 hour'),
    (189, interval '1 hour'), (197, interval '1 hour'), (267, interval '1 hour'),
-   (338, interval '90 minutes'), (275, interval '2 hours')) AS boss(number, delay)
+   (338, interval '90 minutes'), (275, interval '2 hours'), (295, interval '2 hours')) AS boss(number, delay)
  WHERE m."GameConfigurationId" = c.id AND m."Number" = boss.number
    AND m."RespawnDelay" IS DISTINCT FROM boss.delay RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM updated;
@@ -133,6 +134,7 @@ WITH settings(type_id, rules) AS (VALUES
  ('b57d7832-a072-4d83-a45d-8ee6ab42babe'::uuid, '{"ExcellentPercent":100,"ExcellentOptions":1,"SecondExcellentOptionPercent":50,"LuckPercent":50}'::jsonb),
  ('9b30d906-f194-422b-8e4d-0ad9bb360744'::uuid, jsonb_build_object('BoxMaps', jsonb_build_array(0,1,2,3,4,6,7,8,10,24,25,26,27,28,29,30,33,34,36,37,38,41,51,56,57,63), 'BoxChance', 1.0/300, 'SignOfLordChance', 0.00001)),
  ('48008f98-f685-4e3a-b32e-ac3775fbe4ab'::uuid, jsonb_build_object('LuckPercent', 100)),
+ ('b4791bed-df78-4a8e-bfc9-5bbbc1e883a9'::uuid, jsonb_build_object('LuckPercent', 100)),
  ('3d15d55d-eefe-4b5f-89b1-6934ab3f0bee'::uuid, jsonb_build_object('AdditionalKundunLuckChance', 1.0/3))),
 updated AS (
  UPDATE config."PlugInConfiguration" p SET "CustomConfiguration"=(coalesce(p."CustomConfiguration"::jsonb,'{}') || s.rules)::text
