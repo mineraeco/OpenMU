@@ -1721,6 +1721,10 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
 
         this._selectedCharacter.PlayerKillCount += 1;
         await this.ForEachWorldObserverAsync<IUpdateCharacterHeroStatePlugIn>(o => o.UpdateCharacterHeroStateAsync(this), true).ConfigureAwait(false);
+        if (this.GameContext.PlugInManager.GetPlugInPoint<IPlayerKillCountedPlugIn>() is { } plugInPoint)
+        {
+            await plugInPoint.PlayerKillCountedAsync(this, killedPlayer).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
