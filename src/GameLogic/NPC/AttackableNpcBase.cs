@@ -356,6 +356,8 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
         var player = this.GetHitNotificationTarget(attacker);
         if (player is { })
         {
+            var dropOwner = new MonsterDropOwnerArgs(player);
+            player.GameContext.PlugInManager.GetPlugInPoint<IMonsterDropOwnerPlugIn>()?.ChooseDropOwner(this, dropOwner);
             var experienceShares = player.Party is { } party
                 ? await party.DistributeExperienceAfterKillAsync(this, player).ConfigureAwait(false)
                 : [new ExperienceShare(player, await player.AddExpAfterKillAsync(this).ConfigureAwait(false))];
@@ -378,7 +380,7 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
                     selectedCharacter.StateRemainingSeconds -= (int)this.Attributes[Stats.Level];
                 }
 
-                _ = this.DropItemDelayedAsync(player, experienceShares); // don't wait for completion.
+                _ = this.DropItemDelayedAsync(dropOwner.Owner, experienceShares); // don't wait for completion.
             }
         }
     }
