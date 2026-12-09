@@ -304,6 +304,13 @@ WITH added AS (
    AND i."Group" = 13 AND i."Number" = ANY (k.rings)
  ON CONFLICT DO NOTHING RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM added;
+-- Symbol of Kundun (Kalima tickets): half the Season 6 chance, 0.15% instead of 0.3% for each level.
+WITH updated AS (
+ UPDATE config."DropItemGroup" g SET "Chance" = 0.0015
+ FROM config."DropItemGroupItemDefinition" l JOIN config."ItemDefinition" i ON i."Id" = l."ItemDefinitionId"
+ WHERE l."DropItemGroupId" = g."Id" AND (i."Group", i."Number") = (14,29)
+   AND g."GameConfigurationId" IN (SELECT id FROM hunt_config) AND g."Chance" <> 0.0015 RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
 -- Sign of Lord (Rena +3) for the Castle Siege marks: 0.5% from every normal monster of level 30 or
 -- more. Bosses keep their own drops: golden monsters, Red Dragon, White Wizard, Kundun and his
 -- illusions, Erohim, Balgass, Dark Elf, Nightmare, Maya, Selupan, the Imperial Guardian bosses,
