@@ -147,8 +147,8 @@ public sealed class ImperialGuardianContext : MiniGameContext
     /// <inheritdoc />
     protected override async ValueTask GameEndedAsync(ICollection<Player> finishers)
     {
-        // The cooldown starts when the game ends, not when its players left the map.
-        MiniGameCooldown.ImperialGuardian.GameEnded(this);
+        // A game which wasn't completed only starts the short cooldown of a lost game.
+        MiniGameCooldown.ImperialGuardian.GameEnded(this, false);
         await base.GameEndedAsync(finishers).ConfigureAwait(false);
         this._gates.Clear();
         this._zoneMonsters.Clear();
@@ -158,7 +158,7 @@ public sealed class ImperialGuardianContext : MiniGameContext
     protected override async ValueTask DisposeAsyncCore()
     {
         // In case the game was disposed before it ended.
-        MiniGameCooldown.ImperialGuardian.GameEnded(this);
+        MiniGameCooldown.ImperialGuardian.GameEnded(this, false);
         await base.DisposeAsyncCore().ConfigureAwait(false);
     }
 
@@ -285,6 +285,9 @@ public sealed class ImperialGuardianContext : MiniGameContext
     private async ValueTask CompleteAsync()
     {
         this.Logger.LogInformation("{context}: The event has been completed.", this);
+
+        // The cooldown starts when the last zone is cleared, not when the players left the map.
+        MiniGameCooldown.ImperialGuardian.GameEnded(this, true);
         this.SetTimer(ImperialGuardianTimerType.LootTime, this.Definition.ExitDuration);
         await this.ForEachPlayerAsync(async player =>
         {

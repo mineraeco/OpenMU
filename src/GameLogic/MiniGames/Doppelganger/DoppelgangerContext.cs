@@ -332,13 +332,15 @@ public sealed class DoppelgangerContext : MiniGameContext
     /// <inheritdoc />
     protected override async ValueTask GameEndedAsync(ICollection<Player> finishers)
     {
-        // The cooldown starts when the game ends, not when its players left the map.
-        MiniGameCooldown.Doppelganger.GameEnded(this);
         this._pathMonsters.Clear();
         this._iceWalkers.Clear();
         this._interimChests.Clear();
 
         var result = this.IsDefenseFailed ? DoppelgangerResult.MonstersReachedMagicCircle : DoppelgangerResult.Success;
+
+        // The cooldown starts when the game ends, not when its players left the map, and only when a player
+        // defended the magic circle until the end. A lost game only starts the short cooldown of a lost game.
+        MiniGameCooldown.Doppelganger.GameEnded(this, result == DoppelgangerResult.Success && finishers.Any(player => player.IsAlive));
         foreach (var player in finishers)
         {
             if (!this._playerResults.TryAdd(player, result))
@@ -376,7 +378,7 @@ public sealed class DoppelgangerContext : MiniGameContext
     protected override async ValueTask DisposeAsyncCore()
     {
         // In case the game was disposed before it ended.
-        MiniGameCooldown.Doppelganger.GameEnded(this);
+        MiniGameCooldown.Doppelganger.GameEnded(this, false);
         await base.DisposeAsyncCore().ConfigureAwait(false);
     }
 
