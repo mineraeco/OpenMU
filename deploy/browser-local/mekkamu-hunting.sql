@@ -366,7 +366,7 @@ JOIN config."MonsterDefinition" m ON m."GameConfigurationId" = s.cfg AND m."Obje
 JOIN config."MonsterAttribute" lvl ON lvl."MonsterDefinitionId" = m."Id"
  AND lvl."AttributeDefinitionId" = '560931ad-0901-4342-b7f4-fd2e2fcc0563' AND lvl."Value" >= 30
 WHERE m."Number" NOT IN (43,44,53,54,55,56,78,79,80,81,82,83,135,161,181,189,197,267,275,295,338,340,349,
- 361,362,363,364,459,504,505,506,507,508,509,511,517,520,524,525,526,527,528,529,530)
+ 361,362,363,364,459,504,505,506,507,508,509,510,511,517,520,524,525,526,527,528,529,530)
  AND NOT EXISTS (SELECT FROM config."DropItemGroup" g WHERE g."MonsterId" = m."Id" AND g."Chance" >= 1);
 
 WITH removed AS (
@@ -449,6 +449,69 @@ WITH removed AS (
 WITH added AS (
  INSERT INTO config."MonsterDefinitionDropItemGroup" ("MonsterDefinitionId","DropItemGroupId")
  SELECT monster, bag FROM hunt_dg_chests ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+-- Imperial Guardian bosses (504 Gayion the Gladiator, 505 Jerry, 506 Raymond, 507 Lucas, 508 Fred,
+-- 509 Hammerize, 510 Dual Berserker, 511 Devil Lord; since alpha-1.3.7): three drops each, four for Gaion on Sunday. The first is
+-- always one loose Lahap jewel (Bless, Soul, Life, Creation, Guardian, Harmony, Chaos); each other roll
+-- picks one of 45% a loose jewel, 30% a +0 jewel bundle (10), 10% a +1 bundle (20), 10% an Excellent
+-- ring or pendant of the high tier with one option, and 5% a Talisman of Luck. The Secromicon fragments
+-- stay with the event's own roll.
+CREATE TEMP TABLE hunt_ig_prizes ON COMMIT DROP AS
+SELECT c.id AS cfg, md5('mekka/imperial-guardian/' || p.key || '/' || c.id)::uuid AS bag, p.label, p.lvl, p.chance, p.kind, i."Id" AS item
+FROM hunt_config c
+CROSS JOIN (VALUES ('first', 'Imperial Guardian - jewel (always)', 0, 1.0, 0),
+                   ('jewel', 'Imperial Guardian - jewel', 0, 0.45, 0),
+                   ('bundle10', 'Imperial Guardian - jewel bundle (10)', 0, 0.30, 0),
+                   ('bundle20', 'Imperial Guardian - jewel bundle (20)', 1, 0.10, 0),
+                   ('jewelry', 'Imperial Guardian - Excellent ring or pendant', 0, 0.10, 2),
+                   ('tcl', 'Imperial Guardian - Talisman of Luck', 0, 0.05, 0)) AS p(key, label, lvl, chance, kind)
+JOIN config."ItemDefinition" i ON i."GameConfigurationId" = c.id AND (
+     (p.key = 'tcl' AND (i."Group", i."Number") = (14,53))
+  OR (p.key = 'jewelry' AND i."Group" = 13 AND i."Number" BETWEEN 21 AND 28)
+  OR (p.key LIKE 'bundle%' AND i."Id" IN (SELECT "MixedJewelId" FROM config."JewelMix" j WHERE j."GameConfigurationId" = c.id AND j."Number" IN (0,1,2,3,4,6,7)))
+  OR (p.key IN ('first', 'jewel') AND i."Id" IN (SELECT "SingleJewelId" FROM config."JewelMix" j WHERE j."GameConfigurationId" = c.id AND j."Number" IN (0,1,2,3,4,6,7))));
+
+WITH updated AS (
+ INSERT INTO config."DropItemGroup" ("Id","GameConfigurationId","Description","ItemType","ItemLevel","Chance","ExcellentOptionsAddChance","ExcellentOptionsMaximumOptionsPerItem")
+ SELECT DISTINCT bag, cfg, label, kind, lvl, chance, CASE WHEN kind = 2 THEN 0::real END, CASE WHEN kind = 2 THEN 1 END FROM hunt_ig_prizes
+ ON CONFLICT ("Id") DO UPDATE SET "Chance" = excluded."Chance", "ItemLevel" = excluded."ItemLevel", "Description" = excluded."Description",
+   "ItemType" = excluded."ItemType", "ExcellentOptionsAddChance" = excluded."ExcellentOptionsAddChance",
+   "ExcellentOptionsMaximumOptionsPerItem" = excluded."ExcellentOptionsMaximumOptionsPerItem"
+ WHERE (config."DropItemGroup"."Chance", config."DropItemGroup"."ItemLevel", config."DropItemGroup"."Description", config."DropItemGroup"."ItemType",
+        config."DropItemGroup"."ExcellentOptionsAddChance", config."DropItemGroup"."ExcellentOptionsMaximumOptionsPerItem")
+   IS DISTINCT FROM (excluded."Chance", excluded."ItemLevel", excluded."Description", excluded."ItemType",
+        excluded."ExcellentOptionsAddChance", excluded."ExcellentOptionsMaximumOptionsPerItem") RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH removed AS (
+ DELETE FROM config."DropItemGroupItemDefinition" l WHERE l."DropItemGroupId" IN (SELECT bag FROM hunt_ig_prizes)
+ AND NOT EXISTS (SELECT FROM hunt_ig_prizes p WHERE (p.bag, p.item) = (l."DropItemGroupId", l."ItemDefinitionId")) RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM removed;
+
+WITH added AS (
+ INSERT INTO config."DropItemGroupItemDefinition" ("DropItemGroupId","ItemDefinitionId")
+ SELECT bag, item FROM hunt_ig_prizes ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
+CREATE TEMP TABLE hunt_ig_bosses ON COMMIT DROP AS
+SELECT DISTINCT m."Id" AS monster, p.bag, CASE WHEN m."Number" = 504 THEN 4 ELSE 3 END AS drops
+FROM hunt_ig_prizes p JOIN config."MonsterDefinition" m ON m."GameConfigurationId" = p.cfg AND m."Number" BETWEEN 504 AND 511;
+
+WITH updated AS (
+ UPDATE config."MonsterDefinition" m SET "NumberOfMaximumItemDrops" = b.drops
+ FROM (SELECT DISTINCT monster, drops FROM hunt_ig_bosses) b
+ WHERE m."Id" = b.monster AND m."NumberOfMaximumItemDrops" <> b.drops RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH removed AS (
+ DELETE FROM config."MonsterDefinitionDropItemGroup" l
+ WHERE l."MonsterDefinitionId" IN (SELECT monster FROM hunt_ig_bosses)
+   AND NOT EXISTS (SELECT FROM hunt_ig_bosses x WHERE (x.monster, x.bag) = (l."MonsterDefinitionId", l."DropItemGroupId")) RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM removed;
+
+WITH added AS (
+ INSERT INTO config."MonsterDefinitionDropItemGroup" ("MonsterDefinitionId","DropItemGroupId")
+ SELECT monster, bag FROM hunt_ig_bosses ON CONFLICT DO NOTHING RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM added;
 SELECT CASE WHEN EXISTS(SELECT FROM hunt_changed) THEN 1 ELSE 0 END;
 COMMIT;
