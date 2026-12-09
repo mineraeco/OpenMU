@@ -19,11 +19,23 @@ WITH updated AS (
 
 -- Kundun and his illusions of Kalima 1 to 7 at twice the Season 6 health, defense, damage, attack rate
 -- and defense rate. The values are written out, so running this again never doubles them twice.
+-- Since 9 December 2026 the other bosses of the boss ranking too: the golden invasion, Red Dragon,
+-- White Wizard, Erohim, Balgass, the Refinery Tower (Maya, her hands, Nightmare), Selupan and the
+-- Imperial Guardian bosses. The map mini-bosses keep their Season 6 values.
 WITH boss_stats(number, health, defense, min_dmg, max_dmg, attack_rate, defense_rate) AS (
  VALUES (161, 6000, 180, 330, 344, 510, 140), (181, 12000, 280, 440, 454, 710, 200),
    (189, 28000, 510, 700, 720, 920, 320), (197, 100000, 1000, 1200, 1250, 1560, 590),
    (267, 200000, 1360, 1670, 1740, 2000, 720), (338, 280000, 1784, 2140, 2210, 2400, 900),
-   (275, 10000000, 3000, 4000, 5000, 4000, 2000)
+   (275, 10000000, 3000, 4000, 5000, 4000, 2000),
+   (43, 4400, 90, 240, 250, 150, 60), (44, 30000, 240, 380, 420, 600, 176), (53, 16000, 210, 340, 360, 530, 154),
+   (54, 7000, 150, 280, 300, 460, 128), (78, 6200, 100, 250, 260, 200, 60), (79, 46000, 460, 600, 700, 800, 180),
+   (80, 50000, 480, 620, 720, 830, 300), (81, 12600, 220, 380, 400, 620, 180), (82, 60000, 600, 900, 1120, 900, 370),
+   (83, 30000, 460, 640, 720, 770, 320), (135, 52000, 800, 740, 820, 1100, 400), (295, 6000000, 2000, 3000, 4000, 3000, 1600),
+   (349, 1000000, 1600, 2000, 3000, 4000, 740), (361, 3000000, 15000, 6000, 7000, 6000, 5000), (362, 800000, 10000, 4000, 5000, 4000, 3000),
+   (363, 700000, 10000, 4000, 5000, 4200, 3200), (364, 10000000, 13000, 5000, 6000, 5600, 4400), (459, 9600000, 2500, 5000, 6000, 4400, 3600),
+   (504, 3600000, 9100, 5360, 8260, 5000, 2970), (505, 2000000, 10000, 4200, 6800, 4000, 3000), (506, 3200000, 11200, 5200, 8000, 5200, 3600),
+   (507, 2400000, 10400, 4400, 7200, 4400, 2400), (508, 3000000, 11000, 5000, 7800, 5000, 3000), (509, 2600000, 10600, 4600, 7400, 4600, 2600),
+   (510, 2800000, 10800, 4800, 7600, 4800, 2800), (511, 2200000, 10200, 4200, 7000, 4200, 2200)
 ), wanted AS (
  SELECT m."Id" AS monster, v.attribute, v.value
  FROM boss_stats b
@@ -135,7 +147,7 @@ WITH settings(type_id, rules) AS (VALUES
  ('9b30d906-f194-422b-8e4d-0ad9bb360744'::uuid, jsonb_build_object('BoxMaps', jsonb_build_array(0,1,2,3,4,6,7,8,10,24,25,26,27,28,29,30,33,34,36,37,38,41,51,56,57,63), 'BoxChance', 1.0/300, 'SignOfLordChance', 0.00001)),
  ('48008f98-f685-4e3a-b32e-ac3775fbe4ab'::uuid, jsonb_build_object('LuckPercent', 100)),
  ('b4791bed-df78-4a8e-bfc9-5bbbc1e883a9'::uuid, jsonb_build_object('LuckPercent', 100)),
- ('3d15d55d-eefe-4b5f-89b1-6934ab3f0bee'::uuid, jsonb_build_object('AdditionalKundunLuckChance', 1.0/3))),
+ ('3d15d55d-eefe-4b5f-89b1-6934ab3f0bee'::uuid, jsonb_build_object('AdditionalKundunLuckChance', 2.0/3))),
 updated AS (
  UPDATE config."PlugInConfiguration" p SET "CustomConfiguration"=(coalesce(p."CustomConfiguration"::jsonb,'{}') || s.rules)::text
  FROM settings s, hunt_config c WHERE p."GameConfigurationId"=c.id AND p."TypeId"=s.type_id
@@ -253,7 +265,7 @@ WHERE (b."Group",b."Number")=(14,11) AND g."ItemType"=3 AND g."SourceItemLevel" 
 WITH updated AS (UPDATE config."ItemDropItemGroup" g SET "MinimumLevel"=7,"MaximumLevel"=9,"Chance"=0.40 FROM hunt_boxes h WHERE g."Id"=h.gear AND (g."MinimumLevel",g."MaximumLevel",g."Chance") IS DISTINCT FROM (7,9,0.40) RETURNING 1) INSERT INTO hunt_changed SELECT * FROM updated;
 WITH updated AS (INSERT INTO config."ItemDropItemGroup" ("Id","ItemDefinitionId","Description","Chance","ItemType","SourceItemLevel","DropEffect","MoneyAmount","MinimumLevel","MaximumLevel","RequiredCharacterLevel")
 SELECT x.id,h.box,x.label,x.chance,3,h.variant,h.effect,0,0,0,0 FROM hunt_boxes h
-CROSS JOIN LATERAL (VALUES(h.imp,'Hunting imp',0.10),(h.jewels,'Hunting jewels',0.15)) x(id,label,chance)
+CROSS JOIN LATERAL (VALUES(h.imp,'Hunting imp',0.10),(h.jewels,'Hunting jewels',0.30)) x(id,label,chance)
 ON CONFLICT ("Id") DO UPDATE SET "Chance"=excluded."Chance" WHERE config."ItemDropItemGroup"."Chance"<>excluded."Chance" RETURNING 1) INSERT INTO hunt_changed SELECT * FROM updated;
 CREATE TEMP TABLE hunt_contents ON COMMIT DROP AS
 SELECT h.gear AS bag,i."Id" AS item FROM hunt_boxes h JOIN config."ItemDefinition" i ON i."GameConfigurationId"=h.cfg
@@ -267,6 +279,31 @@ WITH removed AS (DELETE FROM config."ItemDropItemGroupItemDefinition" l WHERE l.
 AND NOT EXISTS (SELECT FROM hunt_contents c WHERE (c.bag,c.item)=(l."ItemDropItemGroupId",l."ItemDefinitionId")) RETURNING 1) INSERT INTO hunt_changed SELECT * FROM removed;
 WITH added AS (INSERT INTO config."ItemDropItemGroupItemDefinition" ("ItemDropItemGroupId","ItemDefinitionId") SELECT bag,item FROM hunt_contents ON CONFLICT DO NOTHING RETURNING 1)
 INSERT INTO hunt_changed SELECT * FROM added;
+-- Box of Kundun +1 to +5: an own 20% roll for one Excellent ring or pendant, taken from the money
+-- roll (item 50%, jewelry 20%, zen 30%). +1 and +2 give the low rings and pendants, +3 to +5 the
+-- high ones. The weapon and armor roll no longer holds the jewelry which +2 and +3 had in it.
+CREATE TEMP TABLE kundun_jewelry ON COMMIT DROP AS
+SELECT md5('mekka/kundun-jewelry/' || g."Id")::uuid AS bag, g."Id" AS gear, b."Id" AS box, g."SourceItemLevel" AS variant, g."DropEffect" AS effect,
+ CASE WHEN g."SourceItemLevel" <= 9 THEN ARRAY[8,9,12,13] ELSE ARRAY[21,22,23,24,25,26,27,28] END AS rings
+FROM config."ItemDropItemGroup" g JOIN config."ItemDefinition" b ON b."Id" = g."ItemDefinitionId"
+WHERE (b."Group", b."Number") = (14,11) AND g."SourceItemLevel" BETWEEN 8 AND 12 AND g."ItemType" = 2
+  AND split_part(g."Description", '||', 1) LIKE 'Box of Kundun+_' AND b."GameConfigurationId" IN (SELECT id FROM hunt_config);
+WITH updated AS (
+ INSERT INTO config."ItemDropItemGroup" ("Id","ItemDefinitionId","Description","Chance","ItemType","SourceItemLevel","DropEffect","MoneyAmount","MinimumLevel","MaximumLevel","RequiredCharacterLevel")
+ SELECT k.bag, k.box, 'Kundun jewelry', 0.20, 2, k.variant, k.effect, 0, 0, 0, 0 FROM kundun_jewelry k
+ ON CONFLICT ("Id") DO UPDATE SET "Chance" = excluded."Chance" WHERE config."ItemDropItemGroup"."Chance" <> excluded."Chance" RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+WITH removed AS (
+ DELETE FROM config."ItemDropItemGroupItemDefinition" l USING kundun_jewelry k, config."ItemDefinition" i
+ WHERE i."Id" = l."ItemDefinitionId" AND i."Group" = 13
+   AND (l."ItemDropItemGroupId" = k.gear OR (l."ItemDropItemGroupId" = k.bag AND NOT i."Number" = ANY (k.rings))) RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM removed;
+WITH added AS (
+ INSERT INTO config."ItemDropItemGroupItemDefinition" ("ItemDropItemGroupId","ItemDefinitionId")
+ SELECT k.bag, i."Id" FROM kundun_jewelry k JOIN config."ItemDefinition" i ON i."GameConfigurationId" IN (SELECT id FROM hunt_config)
+   AND i."Group" = 13 AND i."Number" = ANY (k.rings)
+ ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
 -- Sign of Lord (Rena +3) for the Castle Siege marks: 0.5% from every normal monster of level 30 or
 -- more. Bosses keep their own drops: golden monsters, Red Dragon, White Wizard, Kundun and his
 -- illusions, Erohim, Balgass, Dark Elf, Nightmare, Maya, Selupan, the Imperial Guardian bosses,
