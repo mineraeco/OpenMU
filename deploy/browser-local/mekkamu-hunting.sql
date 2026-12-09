@@ -147,7 +147,7 @@ WITH settings(type_id, rules) AS (VALUES
  ('9b30d906-f194-422b-8e4d-0ad9bb360744'::uuid, jsonb_build_object('BoxMaps', jsonb_build_array(0,1,2,3,4,6,7,8,10,24,25,26,27,28,29,30,33,34,36,37,38,41,51,56,57,63), 'BoxChance', 1.0/300, 'SignOfLordChance', 0.00001)),
  ('48008f98-f685-4e3a-b32e-ac3775fbe4ab'::uuid, jsonb_build_object('LuckPercent', 100)),
  ('b4791bed-df78-4a8e-bfc9-5bbbc1e883a9'::uuid, jsonb_build_object('LuckPercent', 100)),
- ('3d15d55d-eefe-4b5f-89b1-6934ab3f0bee'::uuid, jsonb_build_object('AdditionalKundunLuckChance', 2.0/3))),
+ ('3d15d55d-eefe-4b5f-89b1-6934ab3f0bee'::uuid, jsonb_build_object('AdditionalKundunLuckChance', 1.0/3))),
 updated AS (
  UPDATE config."PlugInConfiguration" p SET "CustomConfiguration"=(coalesce(p."CustomConfiguration"::jsonb,'{}') || s.rules)::text
  FROM settings s, hunt_config c WHERE p."GameConfigurationId"=c.id AND p."TypeId"=s.type_id
@@ -279,30 +279,57 @@ WITH removed AS (DELETE FROM config."ItemDropItemGroupItemDefinition" l WHERE l.
 AND NOT EXISTS (SELECT FROM hunt_contents c WHERE (c.bag,c.item)=(l."ItemDropItemGroupId",l."ItemDefinitionId")) RETURNING 1) INSERT INTO hunt_changed SELECT * FROM removed;
 WITH added AS (INSERT INTO config."ItemDropItemGroupItemDefinition" ("ItemDropItemGroupId","ItemDefinitionId") SELECT bag,item FROM hunt_contents ON CONFLICT DO NOTHING RETURNING 1)
 INSERT INTO hunt_changed SELECT * FROM added;
--- Box of Kundun +1 to +5: an own 20% roll for one Excellent ring or pendant, taken from the money
--- roll (item 50%, jewelry 20%, zen 30%). +1 and +2 give the low rings and pendants, +3 to +5 the
--- high ones. The weapon and armor roll no longer holds the jewelry which +2 and +3 had in it.
-CREATE TEMP TABLE kundun_jewelry ON COMMIT DROP AS
-SELECT md5('mekka/kundun-jewelry/' || g."Id")::uuid AS bag, g."Id" AS gear, b."Id" AS box, g."SourceItemLevel" AS variant, g."DropEffect" AS effect,
+-- Box of Kundun +1 to +5: zen 40%, Excellent item with one option 35%, jewel 15%, Excellent ring or
+-- pendant with one option 4%, Excellent item with two options 5%, Excellent ring or pendant with two
+-- options 1%. +1 and +2 give the low rings and pendants, +3 to +5 the high ones. The weapon and armor
+-- roll no longer holds the jewelry which +2 and +3 had in it. Zen is the rest (chance 1).
+CREATE TEMP TABLE kundun_boxes ON COMMIT DROP AS
+SELECT g."Id" AS gear, b."Id" AS box, g."SourceItemLevel" AS variant, g."DropEffect" AS effect,
  CASE WHEN g."SourceItemLevel" <= 9 THEN ARRAY[8,9,12,13] ELSE ARRAY[21,22,23,24,25,26,27,28] END AS rings
 FROM config."ItemDropItemGroup" g JOIN config."ItemDefinition" b ON b."Id" = g."ItemDefinitionId"
 WHERE (b."Group", b."Number") = (14,11) AND g."SourceItemLevel" BETWEEN 8 AND 12 AND g."ItemType" = 2
   AND split_part(g."Description", '||', 1) LIKE 'Box of Kundun+_' AND b."GameConfigurationId" IN (SELECT id FROM hunt_config);
+CREATE TEMP TABLE kundun_rolls ON COMMIT DROP AS
+SELECT x.id, k.gear, k.box, k.variant, k.effect, k.rings, x.label, x.chance, x.item_type, x.options, x.contents
+FROM kundun_boxes k CROSS JOIN LATERAL (VALUES
+ (k.gear, NULL, 0.35, 2, 1, 'gear'),
+ (md5('mekka/kundun-excellent2/' || k.gear)::uuid, 'Kundun excellent two options', 0.05, 2, 2, 'gear'),
+ (md5('mekka/kundun-jewels/' || k.gear)::uuid, 'Kundun jewels', 0.15, 3, NULL, 'jewels'),
+ (md5('mekka/kundun-jewelry/' || k.gear)::uuid, 'Kundun jewelry', 0.04, 2, 1, 'rings'),
+ (md5('mekka/kundun-jewelry2/' || k.gear)::uuid, 'Kundun jewelry two options', 0.01, 2, 2, 'rings')
+) AS x(id, label, chance, item_type, options, contents);
 WITH updated AS (
- INSERT INTO config."ItemDropItemGroup" ("Id","ItemDefinitionId","Description","Chance","ItemType","SourceItemLevel","DropEffect","MoneyAmount","MinimumLevel","MaximumLevel","RequiredCharacterLevel")
- SELECT k.bag, k.box, 'Kundun jewelry', 0.20, 2, k.variant, k.effect, 0, 0, 0, 0 FROM kundun_jewelry k
- ON CONFLICT ("Id") DO UPDATE SET "Chance" = excluded."Chance" WHERE config."ItemDropItemGroup"."Chance" <> excluded."Chance" RETURNING 1
+ INSERT INTO config."ItemDropItemGroup" ("Id","ItemDefinitionId","Description","Chance","ItemType","SourceItemLevel","DropEffect","MoneyAmount","MinimumLevel","MaximumLevel","RequiredCharacterLevel","ExcellentOptionsAddChance","ExcellentOptionsMaximumOptionsPerItem")
+ SELECT r.id, r.box, r.label, r.chance, r.item_type, r.variant, r.effect, 0, 0, 0, 0,
+   CASE WHEN r.options = 2 THEN 1.0 END, r.options
+ FROM kundun_rolls r WHERE r.label IS NOT NULL
+ ON CONFLICT ("Id") DO UPDATE SET "Chance" = excluded."Chance", "ItemType" = excluded."ItemType",
+   "ExcellentOptionsAddChance" = excluded."ExcellentOptionsAddChance", "ExcellentOptionsMaximumOptionsPerItem" = excluded."ExcellentOptionsMaximumOptionsPerItem"
+ WHERE (config."ItemDropItemGroup"."Chance", config."ItemDropItemGroup"."ItemType", config."ItemDropItemGroup"."ExcellentOptionsAddChance", config."ItemDropItemGroup"."ExcellentOptionsMaximumOptionsPerItem")
+   IS DISTINCT FROM (excluded."Chance", excluded."ItemType", excluded."ExcellentOptionsAddChance", excluded."ExcellentOptionsMaximumOptionsPerItem") RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM updated;
+WITH updated AS (
+ UPDATE config."ItemDropItemGroup" g SET "Chance" = 0.35, "ExcellentOptionsAddChance" = NULL, "ExcellentOptionsMaximumOptionsPerItem" = 1
+ FROM kundun_boxes k WHERE g."Id" = k.gear
+   AND (g."Chance", g."ExcellentOptionsAddChance", g."ExcellentOptionsMaximumOptionsPerItem") IS DISTINCT FROM (0.35::float8, NULL::real, 1) RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+CREATE TEMP TABLE kundun_contents ON COMMIT DROP AS
+SELECT r.id AS bag, i."Id" AS item FROM kundun_rolls r
+JOIN config."ItemDropItemGroupItemDefinition" l ON l."ItemDropItemGroupId" = r.gear
+JOIN config."ItemDefinition" i ON i."Id" = l."ItemDefinitionId" AND i."Group" <> 13
+WHERE r.contents = 'gear'
+UNION
+SELECT r.id, i."Id" FROM kundun_rolls r JOIN config."ItemDefinition" i ON i."GameConfigurationId" IN (SELECT id FROM hunt_config)
+ AND ((r.contents = 'rings' AND i."Group" = 13 AND i."Number" = ANY (r.rings))
+   OR (r.contents = 'jewels' AND (i."Group", i."Number") IN ((12,15),(14,13),(14,14),(14,16))));
 WITH removed AS (
- DELETE FROM config."ItemDropItemGroupItemDefinition" l USING kundun_jewelry k, config."ItemDefinition" i
- WHERE i."Id" = l."ItemDefinitionId" AND i."Group" = 13
-   AND (l."ItemDropItemGroupId" = k.gear OR (l."ItemDropItemGroupId" = k.bag AND NOT i."Number" = ANY (k.rings))) RETURNING 1
+ DELETE FROM config."ItemDropItemGroupItemDefinition" l USING kundun_rolls r
+ WHERE l."ItemDropItemGroupId" = r.id
+   AND NOT EXISTS (SELECT FROM kundun_contents c WHERE (c.bag, c.item) = (l."ItemDropItemGroupId", l."ItemDefinitionId")) RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM removed;
 WITH added AS (
  INSERT INTO config."ItemDropItemGroupItemDefinition" ("ItemDropItemGroupId","ItemDefinitionId")
- SELECT k.bag, i."Id" FROM kundun_jewelry k JOIN config."ItemDefinition" i ON i."GameConfigurationId" IN (SELECT id FROM hunt_config)
-   AND i."Group" = 13 AND i."Number" = ANY (k.rings)
- ON CONFLICT DO NOTHING RETURNING 1
+ SELECT bag, item FROM kundun_contents ON CONFLICT DO NOTHING RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM added;
 -- Symbol of Kundun (Kalima tickets): half the Season 6 chance, 0.15% instead of 0.3% for each level.
 WITH updated AS (
