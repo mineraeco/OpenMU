@@ -545,5 +545,21 @@ WITH added AS (
  SELECT monster, bag FROM hunt_ig_minibosses ON CONFLICT DO NOTHING RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM added;
 
+-- Devil Square (MiniGameType 1; since alpha-1.4.0): every square runs 10 minutes instead of 20, with all
+-- four waves. The boss wave keeps its last 5 minutes, so its "5 minutes left" message stays true.
+WITH updated AS (
+ UPDATE config."MiniGameDefinition" d SET "GameDuration" = interval '10 minutes' FROM hunt_config c
+ WHERE d."GameConfigurationId" = c.id AND d."Type" = 1 AND d."GameDuration" <> interval '10 minutes' RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH updated AS (
+ UPDATE config."MiniGameSpawnWave" w SET "StartTime" = t.start_time, "EndTime" = t.end_time
+ FROM config."MiniGameDefinition" d, hunt_config c,
+   (VALUES (1, interval '0', interval '3 minutes 30 seconds'), (2, interval '2 minutes', interval '6 minutes 30 seconds'),
+     (3, interval '4 minutes', interval '10 minutes'), (10, interval '5 minutes', interval '10 minutes')) AS t(wave, start_time, end_time)
+ WHERE w."MiniGameDefinitionId" = d."Id" AND d."GameConfigurationId" = c.id AND d."Type" = 1 AND w."WaveNumber" = t.wave
+   AND (w."StartTime", w."EndTime") IS DISTINCT FROM (t.start_time, t.end_time) RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
 SELECT CASE WHEN EXISTS(SELECT FROM hunt_changed) THEN 1 ELSE 0 END;
 COMMIT;
