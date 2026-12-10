@@ -75,9 +75,10 @@ lahap_changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U 
 arena_changed=$(docker compose exec -T database psql -XqAt -v ON_ERROR_STOP=1 -v manifest="$(cat server.json)" -U postgres -d openmu < arena-entrances.sql)
 spots_added=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < hunting-spots.sql)
 speed_changed=$(docker compose exec -T database psql -XAt -v ON_ERROR_STOP=1 -U postgres -d openmu < attack-speed.sql)
+agility_changed=$(docker compose exec -T database psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d openmu < agility-defense.sql)
 items_changed=$(docker compose exec -T database psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d openmu < mekkamu-items.sql)
 world_changed=$(docker compose exec -T database psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d openmu < mekkamu-world.sql)
-if [ "$hunting_changed" = "1" ] || [ "$rules_changed" = "1" ] || [ "$arena_changed" -gt 0 ] || [ "$spots_added" -gt 0 ] || [ "$speed_changed" -gt 0 ] || [ "$items_changed" -gt 0 ] || [ "$world_changed" -gt 0 ] || [ "$changed" -gt 0 ] || [ "$potions_changed" -gt 0 ] || [ "$warps_changed" -gt 0 ] || [ "$lahap_changed" -gt 0 ]; then
+if [ "$hunting_changed" = "1" ] || [ "$rules_changed" = "1" ] || [ "$arena_changed" -gt 0 ] || [ "$spots_added" -gt 0 ] || [ "$speed_changed" -gt 0 ] || [ "$agility_changed" -gt 0 ] || [ "$items_changed" -gt 0 ] || [ "$world_changed" -gt 0 ] || [ "$changed" -gt 0 ] || [ "$potions_changed" -gt 0 ] || [ "$warps_changed" -gt 0 ] || [ "$lahap_changed" -gt 0 ]; then
     docker compose up -d --no-build --no-deps --force-recreate game proxy marketplace
     wait_for_game
 fi
