@@ -420,7 +420,10 @@ public class DefaultDropGenerator : IDropGenerator
 
         if (item.Durability == 0)
         {
-            item.Durability = item.GetMaximumDurabilityOfOnePiece();
+            // The durability of the invitation is its number of usages, not a number of stacked pieces.
+            item.Durability = new ItemIdentifier(item.Definition?.Number, item.Definition?.Group ?? 0) == ItemConstants.InvitationToSantaVillage
+                ? item.Definition!.Durability
+                : item.GetMaximumDurabilityOfOnePiece();
         }
 
         this.ApplySocketCountTableOfGroup(item, selectedGroup);

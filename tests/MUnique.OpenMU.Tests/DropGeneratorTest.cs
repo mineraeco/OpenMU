@@ -54,6 +54,30 @@ public class DropGeneratorTest
     }
 
     /// <summary>
+    /// Tests that the invitation to the santa village drops with all of its usages, while other items which
+    /// aren't wearable drop as one piece.
+    /// </summary>
+    /// <param name="group">The item group.</param>
+    /// <param name="number">The item number.</param>
+    /// <param name="expectedDurability">The expected durability of the dropped item.</param>
+    [TestCase(13, 66, 10)]
+    [TestCase(14, 3, 1)]
+    public async ValueTask TestDurabilityOfDroppedInvitationAsync(byte group, short number, byte expectedDurability)
+    {
+        var definition = this.CreateItemDefinition(group, number, 0);
+        definition.Durability = 10;
+        var dropGroup = this.CreateDropItemGroup(definition);
+        dropGroup.ItemType = SpecialItemType.RandomItem;
+        var monster = this.GetMonster(1, 10);
+        monster.DropItemGroups.Add(dropGroup);
+
+        var generator = new DefaultDropGenerator(this.GetGameConfig(definition), this.GetRandomizer2(0, 0.5));
+        var (items, _) = await generator.GenerateItemDropsAsync(monster, 1, await PlayerTestHelper.CreatePlayerAsync().ConfigureAwait(false));
+
+        Assert.That(items.Single().Durability, Is.EqualTo(expectedDurability));
+    }
+
+    /// <summary>
     /// Tests that items with a maximum drop level are filtered from generic monster drops.
     /// </summary>
     [Test]
