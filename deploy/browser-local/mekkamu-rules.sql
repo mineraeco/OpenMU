@@ -66,6 +66,22 @@ WHERE g."ItemDefinitionId"=box."Id" AND box."Group"=14 AND box."Number"=11
 AND box."GameConfigurationId" IN (SELECT id FROM mekka_config)
 AND g."SourceItemLevel" BETWEEN 8 AND 12 AND g."ItemType"=2 AND g."Chance"<>0.5 RETURNING 1) INSERT INTO changed_data SELECT * FROM changed;
 
+-- Monsters drop zen in 20% of the kills (50% before) and 40% of the amount. Boxes, the Golden Archer and
+-- the event rewards keep their zen.
+WITH changed AS (UPDATE config."DropItemGroup" SET "Chance"=0.2
+ WHERE "Id"='00000200-0001-0000-0000-000000000000' AND "ItemType"=5
+   AND "GameConfigurationId" IN (SELECT id FROM mekka_config) AND "Chance"<>0.2 RETURNING 1) INSERT INTO changed_data SELECT * FROM changed;
+INSERT INTO config."AttributeDefinition" ("Id","GameConfigurationId","Designation","Description")
+SELECT '9d2c6b1e-4f83-4a57-b0e9-71c5a83d2f46',id,'Monster Money Amount Rate',
+ 'Defines a multiplier for the amount of money which killed monsters drop. Without a value, they drop the full amount.'
+FROM mekka_config ON CONFLICT ("Id") DO NOTHING;
+WITH changed AS (
+ INSERT INTO config."ConstValueAttribute" ("Id","DefinitionId","GameConfigurationId","Value","AggregateType")
+ SELECT md5('mekkamu/monster-money-rate/'||id)::uuid,'9d2c6b1e-4f83-4a57-b0e9-71c5a83d2f46',id,0.4,0 FROM mekka_config
+ ON CONFLICT ("Id") DO UPDATE SET "Value"=EXCLUDED."Value"
+ WHERE config."ConstValueAttribute"."Value" IS DISTINCT FROM EXCLUDED."Value" RETURNING 1
+) INSERT INTO changed_data SELECT * FROM changed;
+
 CREATE SCHEMA IF NOT EXISTS mu_plugins;
 CREATE OR REPLACE FUNCTION mu_plugins.welcome_bronze() RETURNS trigger LANGUAGE plpgsql
 SECURITY DEFINER SET search_path = pg_catalog AS $$

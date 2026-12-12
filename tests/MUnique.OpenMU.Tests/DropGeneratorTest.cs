@@ -201,6 +201,26 @@ public class DropGeneratorTest
     }
 
     /// <summary>
+    /// Tests that the configured rate scales the money of a killed monster, and that the full amount drops without it.
+    /// </summary>
+    /// <param name="rate">The configured rate; 0, if it's not configured.</param>
+    /// <param name="expectedMoney">The expected money.</param>
+    [TestCase(0f, 1000)]
+    [TestCase(0.4f, 400)]
+    public async ValueTask TestMonsterMoneyAmountRateAsync(float rate, int expectedMoney)
+    {
+        var monster = this.GetMonsterWithItemAndMoneyDrop();
+        var player = await PlayerTestHelper.CreatePlayerAsync().ConfigureAwait(false);
+        player.Attributes!.AddElement(new SimpleElement(rate, AggregateType.AddRaw), Stats.MonsterMoneyAmountRate);
+
+        // The base money of 7 is added to the experience.
+        var generator = new DefaultDropGenerator(this.GetGameConfig(), this.GetRandomizer2(0, 0.5));
+        var (_, money) = await generator.GenerateItemDropsAsync(monster, 993, player).ConfigureAwait(false);
+
+        Assert.That(money, Is.EqualTo((uint)expectedMoney));
+    }
+
+    /// <summary>
     /// Tests that a monster with <see cref="MonsterDefinition.DropsNoZen"/> drops no money, neither of its own
     /// money drop group nor of the one of the map, but still its items.
     /// </summary>

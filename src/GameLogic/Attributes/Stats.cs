@@ -239,6 +239,13 @@ public class Stats
     public static AttributeDefinition MoneyAmountRate { get; } = new(new Guid("D84D1A5C-3A56-4CB9-8DD4-158AFD4D1EDB"), "Money Drop Amount Rate", "Defines a multiplier for the amount of a money drop.");
 
     /// <summary>
+    /// Gets the attribute definition of the multiplier for the money which killed monsters drop. Other than
+    /// <see cref="MoneyAmountRate"/>, it isn't a bonus of the player and doesn't change the money of item boxes.
+    /// The full amount is dropped when it's not configured.
+    /// </summary>
+    public static AttributeDefinition MonsterMoneyAmountRate { get; } = new(new Guid("9D2C6B1E-4F83-4A57-B0E9-71C5A83D2F46"), "Monster Money Amount Rate", "Defines a multiplier for the amount of money which killed monsters drop. Without a value, they drop the full amount.");
+
+    /// <summary>
     /// Gets the bonus item drop rate attribute definition. It raises the chances of the drop item groups
     /// of a killed monster which drop items, e.g. by 0.5 for 50 % more item drops.
     /// </summary>

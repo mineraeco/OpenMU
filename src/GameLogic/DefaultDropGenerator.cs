@@ -312,7 +312,8 @@ public class DefaultDropGenerator : IDropGenerator
         var (droppedItems, moneyResult) = this.GenerateDrops(monster, gainedExperience, itemDropRate);
         if (moneyResult > 0)
         {
-            money = moneyResult;
+            var moneyRate = player.Attributes?[Stats.MonsterMoneyAmountRate] ?? 0;
+            money = moneyRate > 0 ? (uint)(moneyResult * (decimal)moneyRate) : moneyResult;
         }
 
         this._guaranteedDropGroups.Clear();
