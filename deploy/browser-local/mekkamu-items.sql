@@ -88,14 +88,15 @@ WITH changed AS (
  RETURNING 1
 ) INSERT INTO changed_items SELECT * FROM changed;
 
--- MekkaMU: the Crystal of Destruction teaches Strike of Destruction at level 220, as its tooltip says.
--- OpenMU's data also asks for the 'Gain Hero Status' quest (Marlon), which the item shows nowhere.
+-- The Crystal of Destruction needs the 'Gain Hero Status' quest (Marlon) besides level 220, as in OpenMU's data.
+-- alpha-1.4.2 removed that requirement by mistake; this puts the original row back.
 WITH changed AS (
- DELETE FROM config."AttributeRequirement" r
- USING config."ItemDefinition" d, config."AttributeDefinition" a
- WHERE d."Id"=r."ItemDefinitionId" AND a."Id"=r."AttributeId"
-   AND d."GameConfigurationId" IN (SELECT id FROM mekka_config) AND d."Group"=12 AND d."Number"=44
-   AND a."Designation"='Is ''Gain Hero Status'' Quest completed?'
+ INSERT INTO config."AttributeRequirement" ("Id","AttributeId","ItemDefinitionId","MinimumValue")
+ SELECT '102da201-0000-7bd6-37c9-c1b407e0dd4f', a."Id", d."Id", 1
+ FROM config."ItemDefinition" d JOIN config."AttributeDefinition" a ON a."GameConfigurationId"=d."GameConfigurationId"
+ WHERE d."GameConfigurationId" IN (SELECT id FROM mekka_config) AND d."Group"=12 AND d."Number"=44
+   AND a."Id"='4a847231-171b-4fe2-a203-009cb4a26227'
+   AND NOT EXISTS (SELECT FROM config."AttributeRequirement" r WHERE r."ItemDefinitionId"=d."Id" AND r."AttributeId"=a."Id")
  RETURNING 1
 ) INSERT INTO changed_items SELECT * FROM changed;
 

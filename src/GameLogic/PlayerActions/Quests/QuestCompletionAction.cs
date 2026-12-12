@@ -164,6 +164,10 @@ public class QuestCompletionAction
 
                 attribute.Value += reward.Value;
 
+                // A new attribute isn't part of the running attribute system yet. Without this, the player wouldn't
+                // meet a requirement for it, e.g. of the Crystal of Destruction, until the next login.
+                player.Attributes?.TryAddStatAttribute(attribute);
+
                 // Compensate level-up points when doing a quest at a later level.
                 if (attribute.Definition == Stats.PointsPerLevelUp)
                 {
