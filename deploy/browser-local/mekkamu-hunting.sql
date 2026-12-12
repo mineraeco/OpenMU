@@ -221,6 +221,31 @@ WITH added AS (
  WHERE r.genstone OR m."Number" = 38 ON CONFLICT DO NOTHING RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM added;
 
+-- Invitation to Santa Village (10 uses) from every monster of every map, at the chance of the jewel group.
+CREATE TEMP TABLE hunt_santa ON COMMIT DROP AS
+SELECT c.id AS cfg, i."Id" AS item, md5('mekka/santa-invitation/' || c.id)::uuid AS bag, source."Chance" AS chance
+FROM hunt_config c
+JOIN config."DropItemGroup" source ON source."GameConfigurationId" = c.id AND source."Id" = '00000200-0004-0000-0000-000000000000'
+JOIN config."ItemDefinition" i ON i."GameConfigurationId" = c.id AND (i."Group", i."Number") = (13,66);
+
+WITH updated AS (
+ INSERT INTO config."DropItemGroup" ("Id","GameConfigurationId","Description","ItemType","ItemLevel","Chance")
+ SELECT bag, cfg, 'Invitation to Santa Village', 0, 0, chance FROM hunt_santa
+ ON CONFLICT ("Id") DO UPDATE SET "Chance" = excluded."Chance"
+ WHERE config."DropItemGroup"."Chance" IS DISTINCT FROM excluded."Chance" RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM updated;
+
+WITH added AS (
+ INSERT INTO config."DropItemGroupItemDefinition" ("DropItemGroupId","ItemDefinitionId")
+ SELECT bag, item FROM hunt_santa ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
+WITH added AS (
+ INSERT INTO config."GameMapDefinitionDropItemGroup" ("GameMapDefinitionId","DropItemGroupId")
+ SELECT m."Id", s.bag FROM hunt_santa s JOIN config."GameMapDefinition" m ON m."GameConfigurationId" = s.cfg
+ ON CONFLICT DO NOTHING RETURNING 1
+) INSERT INTO hunt_changed SELECT * FROM added;
+
 -- Budge Dragon previously dropped the base Box of Luck. Add the three missing Golden groups
 -- using the same guaranteed box and localized descriptions as their existing tier counterparts.
 CREATE TEMP TABLE hunt_goldens ON COMMIT DROP AS
