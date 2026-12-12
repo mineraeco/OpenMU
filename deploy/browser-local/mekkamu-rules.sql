@@ -21,6 +21,16 @@ WITH changed AS (
    AND cs."RegisterMinMembers" IS DISTINCT FROM 10
  RETURNING 1
 ) INSERT INTO changed_data SELECT * FROM changed;
+-- Greater Damage (1), Greater Defense (2), Soul Barrier (4) and Swell Life (8, 135) start at 5 minutes
+-- instead of 1. The seconds from energy stay on top, so the limit of Swell Life rises from 180 to 420.
+WITH changed AS (
+ UPDATE config."PowerUpDefinitionValue" v
+ SET "Value"=300, "MaximumValue"=CASE WHEN e."Number" IN (8,135) THEN 420 ELSE v."MaximumValue" END
+ FROM config."MagicEffectDefinition" e JOIN mekka_config c ON c.id=e."GameConfigurationId"
+ WHERE e."DurationId"=v."Id" AND e."Number" IN (1,2,4,8,135)
+   AND (v."Value"<>300 OR (e."Number" IN (8,135) AND v."MaximumValue" IS DISTINCT FROM 420))
+ RETURNING 1
+) INSERT INTO changed_data SELECT * FROM changed;
 -- Server time (clock in the game and the event timetables) in São Paulo, UTC-3.
 UPDATE config."SystemConfiguration" SET "TimeZoneId"='America/Sao_Paulo' WHERE "TimeZoneId" IS DISTINCT FROM 'America/Sao_Paulo';
 INSERT INTO config."AttributeDefinition" ("Id","GameConfigurationId","Designation","Description")
