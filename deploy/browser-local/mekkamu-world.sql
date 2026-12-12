@@ -34,10 +34,10 @@ WITH placement AS (
  RETURNING 1
 ) INSERT INTO changed_world SELECT * FROM changed;
 
--- Party experience: 2% for each class line in the party (up to 10% with five), counting only the
+-- Party experience: 10% for each class line in the party (up to 50% with five), counting only the
 -- members within 10 steps of the killer. The attributes come from the party experience update (version 2).
 WITH wanted(attribute_id, value) AS (
- VALUES ('5e8b1c2a-7d44-4f0b-9c3e-2a61d8f0b917'::uuid, 0.02::real),
+ VALUES ('5e8b1c2a-7d44-4f0b-9c3e-2a61d8f0b917'::uuid, 0.10::real),
         ('c3a0f7d9-1b6e-4e28-8f55-6d2b9e4a70c1'::uuid, 10::real)
 ), changed AS (
  UPDATE config."ConstValueAttribute" a SET "Value"=w.value
