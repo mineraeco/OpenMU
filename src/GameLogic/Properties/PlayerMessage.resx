@@ -1260,6 +1260,9 @@ Inventory Extensions: {18}</value>
   <data name="EventBoxGoldMedal" xml:space="preserve">
     <value>Gold Medal</value>
   </data>
+  <data name="SignOfLord" xml:space="preserve">
+    <value>Sign of Lord</value>
+  </data>
   <data name="OfflineLevelingNotInPlan" xml:space="preserve">
     <value>Offline leveling is part of the VIP plans. Your plan has no offline leveling time.</value>
   </data>

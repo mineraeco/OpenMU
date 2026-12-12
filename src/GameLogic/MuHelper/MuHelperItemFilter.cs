@@ -20,6 +20,11 @@ public sealed class MuHelperItemFilter
         [6] = PlayerMessage.ResourceManager.GetLocalizedString("EventBoxGoldMedal"),
     };
 
+    // The Sign of Lord is the Rena at this level; its definition only knows the name of the Rena.
+    private const byte SignOfLordLevel = 3;
+
+    private static readonly LocalizedString SignOfLordName = PlayerMessage.ResourceManager.GetLocalizedString("SignOfLord");
+
     private readonly string _name;
     private readonly bool _luck;
     private readonly bool _skill;
@@ -104,6 +109,12 @@ public sealed class MuHelperItemFilter
 
             return variant.ValueInNeutralLanguage.Contains(filter, StringComparison.OrdinalIgnoreCase)
                    || variant.GetTranslations().Any(pair => pair.Value.Contains(filter, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (definition is { Group: 14, Number: 21 } && item.Level == SignOfLordLevel
+            && SignOfLordName.ValueInNeutralLanguage.Contains(filter, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
         }
 
         return definition.Name.ValueInNeutralLanguage.Contains(filter, StringComparison.OrdinalIgnoreCase)

@@ -4,6 +4,7 @@
 
 namespace MUnique.OpenMU.Tests.Offline;
 
+using System.Globalization;
 using Moq;
 using MUnique.OpenMU.AttributeSystem;
 using MUnique.OpenMU.DataModel.Configuration.Items;
@@ -278,6 +279,26 @@ public class ItemPickupHandlerTests
         await player.CurrentMap!.AddAsync(drop).ConfigureAwait(false);
         await new ItemPickupHandler(player, settings).PickupItemsAsync().ConfigureAwait(false);
         return player.Inventory!.Items.Contains(item);
+    }
+
+    /// <summary>A part of a name collects every item which contains it; the Sign of Lord is the Rena at level 3.</summary>
+    /// <param name="number">The item number in group 14.</param>
+    /// <param name="itemName">The name of the item definition.</param>
+    /// <param name="level">The item level.</param>
+    /// <param name="advanced">Whether this is a parsed filter.</param>
+    /// <returns>Whether the filter "Sign" matches the item.</returns>
+    [TestCase(21, "Rena", 3, true, ExpectedResult = true)]
+    [TestCase(21, "Rena", 3, false, ExpectedResult = true)]
+    [TestCase(21, "Rena", 0, true, ExpectedResult = false)]
+    [TestCase(110, "Sign of Dimensions", 0, true, ExpectedResult = true)]
+    public bool PartialNameMatchesEverySign(short number, string itemName, byte level, bool advanced)
+    {
+        var item = this.CreateItem(14, number);
+        item.Definition!.Name = itemName;
+        item.Level = level;
+        return advanced
+            ? new MuHelperItemFilter("Sign").Matches(item, CultureInfo.InvariantCulture)
+            : MuHelperItemFilter.MatchesName(item, CultureInfo.InvariantCulture, "Sign");
     }
 
     private async ValueTask<OfflinePlayer> CreateOfflinePlayerAsync()
