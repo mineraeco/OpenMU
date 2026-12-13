@@ -106,5 +106,25 @@ WITH gate AS (
  RETURNING 1
 ) INSERT INTO changed_world SELECT * FROM changed;
 
+-- /move raklion2: Raklion (map 57) at 80,115, from level 280 like Raklion, for 15,000 zen. The client adds
+-- the row to its Move window under Raklion (index 49 is free).
+WITH changed AS (
+ INSERT INTO config."ExitGate" ("Id","MapId","X1","Y1","X2","Y2","Direction","IsSpawnGate")
+ SELECT md5('mekka/gate/raklion2/'||c.id)::uuid, m."Id", 80, 115, 80, 115, 0, false
+ FROM mekka_config c JOIN config."GameMapDefinition" m ON m."GameConfigurationId"=c.id AND m."Number"=57
+ ON CONFLICT ("Id") DO NOTHING
+ RETURNING 1
+) INSERT INTO changed_world SELECT * FROM changed;
+WITH changed AS (
+ INSERT INTO config."WarpInfo" ("Id","Index","Name","Costs","LevelRequirement","IsWarpable","GateId","GameConfigurationId")
+ SELECT md5('mekka/warp/raklion2')::uuid, 49, 'Raklion2', 15000, 280, true, md5('mekka/gate/raklion2/'||c.id)::uuid, c.id FROM mekka_config c
+ ON CONFLICT ("Id") DO UPDATE SET "Index"=excluded."Index","Name"=excluded."Name","Costs"=excluded."Costs",
+   "LevelRequirement"=excluded."LevelRequirement","IsWarpable"=excluded."IsWarpable","GateId"=excluded."GateId"
+ WHERE (config."WarpInfo"."Index",config."WarpInfo"."Name",config."WarpInfo"."Costs",config."WarpInfo"."LevelRequirement",
+        config."WarpInfo"."IsWarpable",config."WarpInfo"."GateId")
+   IS DISTINCT FROM (excluded."Index",excluded."Name",excluded."Costs",excluded."LevelRequirement",excluded."IsWarpable",excluded."GateId")
+ RETURNING 1
+) INSERT INTO changed_world SELECT * FROM changed;
+
 SELECT count(*) FROM changed_world;
 COMMIT;
