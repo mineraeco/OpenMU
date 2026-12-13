@@ -1096,4 +1096,10 @@ Inventarerweiterungen: {18}</value>
   <data name="OfflineLevelingTimeLeft" xml:space="preserve">
     <value>Verbleibende Offline-Zeit heute: {0}h {1:00}min.</value>
   </data>
+  <data name="SantaGiftFormat" xml:space="preserve">
+    <value>Der Weihnachtsmann hat dir {0} WCoin geschenkt. Komm morgen für ein weiteres Geschenk wieder!</value>
+  </data>
+  <data name="SantaGiftTaken" xml:space="preserve">
+    <value>Du hast das Geschenk des Weihnachtsmanns heute schon bekommen. Komm morgen wieder!</value>
+  </data>
 </root>

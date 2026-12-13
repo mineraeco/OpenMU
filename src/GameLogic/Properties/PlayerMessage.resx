@@ -1287,4 +1287,10 @@ Inventory Extensions: {18}</value>
   <data name="ImperialGuardianOccupied" xml:space="preserve">
     <value>Another party is in the Imperial Guardian. Try again after it ended.</value>
   </data>
+  <data name="SantaGiftFormat" xml:space="preserve">
+    <value>Santa Claus gave you {0} WCoin. Come back tomorrow for another gift!</value>
+  </data>
+  <data name="SantaGiftTaken" xml:space="preserve">
+    <value>You already got Santa Claus' gift today. Come back tomorrow!</value>
+  </data>
 </root>

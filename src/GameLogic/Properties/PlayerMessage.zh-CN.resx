@@ -54,4 +54,10 @@
   <data name="LordsMixLimitReached" xml:space="preserve">
     <value>领主合成的次数已达上限，下一个周期可再次使用。</value>
   </data>
+  <data name="SantaGiftFormat" xml:space="preserve">
+    <value>圣诞老人送给你 {0} WCoin。明天再来领取礼物吧！</value>
+  </data>
+  <data name="SantaGiftTaken" xml:space="preserve">
+    <value>你今天已经领取过圣诞老人的礼物了。明天再来吧！</value>
+  </data>
 </root>

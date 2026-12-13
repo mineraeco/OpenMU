@@ -3451,6 +3451,24 @@ namespace MUnique.OpenMU.GameLogic.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Santa Claus gave you {0} WCoin. Come back tomorrow for another gift!.
+        /// </summary>
+        public static string SantaGiftFormat {
+            get {
+                return ResourceManager.GetString("SantaGiftFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to You already got Santa Claus&apos; gift today. Come back tomorrow!.
+        /// </summary>
+        public static string SantaGiftTaken {
+            get {
+                return ResourceManager.GetString("SantaGiftTaken", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to You placed {0} in this Devil Square and won {1} WCoin..
         /// </summary>
         public static string DevilSquareWCoinRewardFormat {

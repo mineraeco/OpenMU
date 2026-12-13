@@ -1284,4 +1284,10 @@ Extensões de inventário: {18}</value>
   <data name="ImperialGuardianOccupied" xml:space="preserve">
     <value>Outra party está no Imperial Guardian. Tente de novo depois que ela terminar.</value>
   </data>
+  <data name="SantaGiftFormat" xml:space="preserve">
+    <value>O Papai Noel te deu {0} WCoin. Volte amanhã para outro presente!</value>
+  </data>
+  <data name="SantaGiftTaken" xml:space="preserve">
+    <value>Você já pegou o presente do Papai Noel hoje. Volte amanhã!</value>
+  </data>
 </root>
