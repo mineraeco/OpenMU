@@ -60,6 +60,12 @@ public class ItemPriceCalculator
     {
         item.ThrowNotInitializedProperty(item.Definition is null, nameof(item.Definition));
 
+        // MekkaMU: the Billion Coin (14/170) holds zen, so an NPC takes it back for 99% of its price.
+        if (item.Definition is { Group: 14, Number: 170 })
+        {
+            return CalculateBuyingPrice(item) * 99 / 100;
+        }
+
         var sellingPrice = CalculateBuyingPrice(item) / 3;
         if (item.Definition.PriceDefinition?.SellingPriceRounding == ItemPriceRounding.Tens)
         {

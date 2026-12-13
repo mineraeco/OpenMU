@@ -56,6 +56,10 @@ internal class JewelMixHandlerPlugIn : IPacketHandlerPlugIn
             LahapJewelMixRequest.StackSize.Ten => 10,
             LahapJewelMixRequest.StackSize.Twenty => 20,
             LahapJewelMixRequest.StackSize.Thirty => 30,
+
+            // MekkaMU: the client packs 40 and 50 as well, with the next two values.
+            (LahapJewelMixRequest.StackSize)3 => 40,
+            (LahapJewelMixRequest.StackSize)4 => 50,
             _ => throw new InvalidEnumArgumentException(nameof(stackSize), (int)stackSize, typeof(LahapJewelMixRequest.StackSize)),
         };
     }

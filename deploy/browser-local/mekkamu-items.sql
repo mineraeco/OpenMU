@@ -100,5 +100,55 @@ WITH changed AS (
  RETURNING 1
 ) INSERT INTO changed_items SELECT * FROM changed;
 
+-- Packed jewels go up to 50 (+4): Lahap packs 40 and 50 too.
+WITH changed AS (
+ UPDATE config."ItemDefinition" SET "MaximumItemLevel"=4
+ WHERE "GameConfigurationId" IN (SELECT id FROM mekka_config) AND "Group"=12 AND "Number" IN (30,31,136,137,138,139,140,141,142,143,144)
+   AND "MaximumItemLevel"<>4
+ RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+
+-- The Billion Coin (14/170): 1,000,000,000 zen at Lumen the Barmaid, sold back to any NPC for 990,000,000
+-- (ItemPriceCalculator). It carries zen past the purse, so it trades, goes to the market and packs at
+-- Lahap like a jewel (jewel mix 10, the Packed Billion Coin 12/144, 10 to 50). Nothing drops it.
+WITH price AS (
+ INSERT INTO config."ItemPriceDefinition" ("Id","GameConfigurationId","Name","BasePriceFormula","QuantityScaling","Modifiers","SellingPriceRounding")
+ SELECT md5('mekkamu/billion-coin/price/'||c.id)::uuid, c.id, 'Billion Coin', '1000000000', 0, 0, 0 FROM mekka_config c
+ ON CONFLICT ("Id") DO NOTHING RETURNING 1
+), coin AS (
+ INSERT INTO config."ItemDefinition" ("Id","GameConfigurationId","Group","Number","Name","Width","Height","DropsFromMonsters","IsAmmunition","IsBoundToCharacter","DropLevel","MaximumItemLevel","Durability","Value","MaximumSockets","PriceDefinitionId")
+ SELECT md5('mekkamu/billion-coin/'||c.id)::uuid, c.id, 14, 170, 'Billion Coin', 1, 1, false, false, false, 0, 0, 1, 0, 0, md5('mekkamu/billion-coin/price/'||c.id)::uuid
+ FROM mekka_config c
+ WHERE NOT EXISTS (SELECT FROM config."ItemDefinition" d WHERE d."GameConfigurationId"=c.id AND d."Group"=14 AND d."Number"=170)
+ ON CONFLICT ("Id") DO NOTHING RETURNING 1
+), packed AS (
+ INSERT INTO config."ItemDefinition" ("Id","GameConfigurationId","Group","Number","Name","Width","Height","DropsFromMonsters","IsAmmunition","IsBoundToCharacter","DropLevel","MaximumItemLevel","Durability","Value","MaximumSockets","IsSellableToNpc")
+ SELECT md5('mekkamu/billion-coin/packed/'||c.id)::uuid, c.id, 12, 144, 'Billion Coin Bundle', 1, 1, false, false, false, 0, 4, 1, 0, 0, false
+ FROM mekka_config c
+ WHERE NOT EXISTS (SELECT FROM config."ItemDefinition" d WHERE d."GameConfigurationId"=c.id AND d."Group"=12 AND d."Number"=144)
+ ON CONFLICT ("Id") DO NOTHING RETURNING 1
+) INSERT INTO changed_items SELECT * FROM price UNION ALL SELECT * FROM coin UNION ALL SELECT * FROM packed;
+
+WITH changed AS (
+ INSERT INTO config."JewelMix" ("Id","GameConfigurationId","Number","SingleJewelId","MixedJewelId")
+ SELECT md5('mekkamu/billion-coin/mix/'||c.id)::uuid, c.id, 10, s."Id", m."Id"
+ FROM mekka_config c
+ JOIN config."ItemDefinition" s ON s."GameConfigurationId"=c.id AND s."Group"=14 AND s."Number"=170
+ JOIN config."ItemDefinition" m ON m."GameConfigurationId"=c.id AND m."Group"=12 AND m."Number"=144
+ WHERE NOT EXISTS (SELECT FROM config."JewelMix" j WHERE j."GameConfigurationId"=c.id AND j."Number"=10)
+ ON CONFLICT ("Id") DO NOTHING RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+
+-- Lumen the Barmaid (255) sells it in slot 82, next to the Gemstone and the Jewel of Guardian (mekkamu-world.sql).
+WITH changed AS (
+ INSERT INTO data."Item" ("Id","ItemStorageId","DefinitionId","ItemSlot","Durability","Level","HasSkill","SocketCount")
+ SELECT md5(concat_ws('/', 'mekkamu/lumen-store', npc."Id", 82))::uuid, npc."MerchantStoreId", d."Id", 82, 1, 0, false, 0
+ FROM config."MonsterDefinition" npc
+ JOIN config."ItemDefinition" d ON d."GameConfigurationId"=npc."GameConfigurationId" AND d."Group"=14 AND d."Number"=170
+ WHERE npc."Number"=255 AND npc."GameConfigurationId" IN (SELECT id FROM mekka_config) AND npc."MerchantStoreId" IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM data."Item" i WHERE i."ItemStorageId"=npc."MerchantStoreId" AND i."ItemSlot"=82)
+ ON CONFLICT ("Id") DO NOTHING RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+
 SELECT count(*) FROM changed_items;
 COMMIT;
