@@ -7,12 +7,13 @@ SELECT "GameConfigurationId" AS id FROM config."AttributeDefinition"
 WHERE "Id"='195474d6-59a2-4033-9c30-8628ecc0097e';
 CREATE TEMP TABLE changed_tower (n int) ON COMMIT DROP;
 
--- The ground from 142,121 on: s is the safe entrance, a dot is free, # is blocked. Everything else is blocked.
+-- The ground from 142,120 on (Lost Tower pieces, mekkamu-memo torre-infinita/planta-lost-tower.py): s is the safe entrance, a dot is free, # is blocked. Everything else is blocked.
 CREATE TEMP TABLE tower_plan (y int, tiles text) ON COMMIT DROP;
 INSERT INTO tower_plan VALUES
+ (120,'########################################'),
  (121,'########################################'),
  (122,'#########sssssssssssssssssssss##########'),
- (123,'#########s#ssssssssssssssssss###########'),
+ (123,'#########sssssssssssssssssssss##########'),
  (124,'#########sssssssssssssssssssss##########'),
  (125,'#########sssssssssssssssssssss##########'),
  (126,'#########sssssssssssssssssssss##########'),
@@ -22,9 +23,9 @@ INSERT INTO tower_plan VALUES
  (130,'#########sssssssssssssssssssss##########'),
  (131,'#########sssssssssssssssssssss##########'),
  (132,'#########sssssssssssssssssssss##########'),
- (133,'#########s#ssssssssssssssssss###########'),
- (134,'#########ssss#ssssssssssss#sss##########'),
- (135,'###############sssssssss################'),
+ (133,'#########sssssssssssssssssssss##########'),
+ (134,'#########sssssssssssssssssssss##########'),
+ (135,'###############.........################'),
  (136,'###############.........################'),
  (137,'###############.........################'),
  (138,'###############.........################'),
@@ -41,46 +42,37 @@ INSERT INTO tower_plan VALUES
  (149,'###############.........################'),
  (150,'###############.........################'),
  (151,'###############.........################'),
- (152,'##...................................###'),
- (153,'##....#.....#..............#.....#...###'),
- (154,'##...................................###'),
- (155,'##...................................###'),
- (156,'##.#................................####'),
- (157,'##...................................###'),
- (158,'##...................................###'),
- (159,'##...................................###'),
- (160,'##........##................##.......###'),
- (161,'##........##................##.......###'),
- (162,'##...................................###'),
- (163,'##.#................................####'),
- (164,'##...................................###'),
- (165,'##...................................###'),
- (166,'##...................................###'),
- (167,'##...................................###'),
- (168,'##...................................###'),
- (169,'##...................................###'),
- (170,'##...................................###'),
- (171,'##.#................................####'),
- (172,'##...................................###'),
- (173,'##...................................###'),
- (174,'##........##................##.......###'),
- (175,'##........##................##.......###'),
- (176,'##...................................###'),
- (177,'##...................................###'),
- (178,'##.#................................####'),
- (179,'##...................................###'),
- (180,'##...................................###'),
- (181,'##............#..........#...........###'),
- (182,'##...................................###'),
- (183,'##...................................###'),
- (184,'##...................................###'),
- (185,'##...................................###'),
- (186,'##....#..........................#...###'),
- (187,'##################...###################'),
- (188,'##################...###################'),
- (189,'##################...###################'),
- (190,'##################...###################'),
- (191,'########################################');
+ (152,'######............................######'),
+ (153,'######............................######'),
+ (154,'######............................######'),
+ (155,'######............................######'),
+ (156,'######............................######'),
+ (157,'######............................######'),
+ (158,'######............................######'),
+ (159,'######............................######'),
+ (160,'######............................######'),
+ (161,'######............................######'),
+ (162,'######............................######'),
+ (163,'######............................######'),
+ (164,'######............................######'),
+ (165,'######............................######'),
+ (166,'######............................######'),
+ (167,'######............................######'),
+ (168,'######............................######'),
+ (169,'######............................######'),
+ (170,'######............................######'),
+ (171,'######............................######'),
+ (172,'######............................######'),
+ (173,'######............................######'),
+ (174,'######............................######'),
+ (175,'######............................######'),
+ (176,'######............................######'),
+ (177,'######............................######'),
+ (178,'######............................######'),
+ (179,'######............................######'),
+ (180,'##################...###################'),
+ (181,'##################...###################'),
+ (182,'##################...###################');
 
 WITH terrain AS (
  SELECT '\x000000'::bytea || string_agg(
@@ -132,6 +124,17 @@ WITH changed AS (
  SELECT md5('mekkamu/tower/keeper-spawn/'||c.id)::uuid, town."Id", md5('mekkamu/tower/keeper/'||c.id)::uuid, 140, 140, 140, 140, 2, 1, 0, 0
  FROM mekka_config c
  JOIN config."GameMapDefinition" town ON town."GameConfigurationId"=c.id AND town."Number"=0 AND town."Discriminator"=0
+ ON CONFLICT ("Id") DO UPDATE SET ("X1","Y1","X2","Y2","Direction")=(excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
+ WHERE (spawn."X1",spawn."Y1",spawn."X2",spawn."Y2",spawn."Direction") IS DISTINCT FROM (excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
+ RETURNING 1
+) INSERT INTO changed_tower SELECT * FROM changed;
+
+-- Potion Girl Amy in the entrance of the tower, against its north wall.
+WITH changed AS (
+ INSERT INTO config."MonsterSpawnArea" AS spawn ("Id","GameMapId","MonsterDefinitionId","X1","Y1","X2","Y2","Direction","Quantity","SpawnTrigger","WaveNumber")
+ SELECT md5('mekkamu/tower/potion-spawn/'||c.id)::uuid, md5('mekkamu/tower/map/'||c.id)::uuid, amy."Id", 154, 133, 154, 133, 2, 1, 0, 0
+ FROM mekka_config c
+ JOIN config."MonsterDefinition" amy ON amy."GameConfigurationId"=c.id AND amy."Number"=253
  ON CONFLICT ("Id") DO UPDATE SET ("X1","Y1","X2","Y2","Direction")=(excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
  WHERE (spawn."X1",spawn."Y1",spawn."X2",spawn."Y2",spawn."Direction") IS DISTINCT FROM (excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
  RETURNING 1
@@ -204,6 +207,19 @@ SELECT jsonb_build_object(
 $$;
 REVOKE ALL ON FUNCTION mu_plugins.tower_best(uuid), mu_plugins.tower_paid(uuid,integer), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb), mu_plugins.tower_leaderboard(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mu_plugins.tower_best(uuid), mu_plugins.tower_paid(uuid,integer), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb), mu_plugins.tower_leaderboard(uuid) TO guild;
+
+-- The rules of 13 December 2026 on the stored plugin settings: 20 monsters, bosses at level 3 x floor and
+-- 25 WCoin per floor, common floors 20% WCoin and 80% Bless or Soul (1, 10, 20 or 30 at 50, 15, 10 and 5%).
+WITH rules(v) AS (SELECT '{"MonsterCount": 20, "BossLevelsPerFloor": 3, "BossWCoinPerFloor": 25, "JewelPercent": 80,
+  "JewelAmounts": {"$id": "", "$values": [{"$id": "", "Amount": 1, "Weight": 50}, {"$id": "", "Amount": 10, "Weight": 15}, {"$id": "", "Amount": 20, "Weight": 10}, {"$id": "", "Amount": 30, "Weight": 5}]},
+  "Jewels": {"$id": "", "$values": [{"$id": "", "Group": 14, "Number": 13, "Packed": 30}, {"$id": "", "Group": 14, "Number": 14, "Packed": 31}]}}'::jsonb),
+changed AS (
+ UPDATE config."PlugInConfiguration" c SET "CustomConfiguration"=(c."CustomConfiguration"::jsonb || rules.v)::text
+ FROM rules
+ WHERE c."TypeId"='6d1f2c58-3f0b-4b7e-8a55-91d3c7e0b482' AND c."CustomConfiguration" IS NOT NULL
+   AND c."CustomConfiguration"::jsonb || rules.v <> c."CustomConfiguration"::jsonb
+ RETURNING 1
+) INSERT INTO changed_tower SELECT * FROM changed;
 
 SELECT count(*) FROM changed_tower;
 COMMIT;
