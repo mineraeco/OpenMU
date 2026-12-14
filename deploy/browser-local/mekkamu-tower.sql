@@ -208,16 +208,17 @@ $$;
 REVOKE ALL ON FUNCTION mu_plugins.tower_best(uuid), mu_plugins.tower_paid(uuid,integer), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb), mu_plugins.tower_leaderboard(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mu_plugins.tower_best(uuid), mu_plugins.tower_paid(uuid,integer), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb), mu_plugins.tower_leaderboard(uuid) TO guild;
 
--- The rules of 13 December 2026 on the stored plugin settings: 20 monsters, bosses at level 3 x floor and
--- 25 WCoin per floor, common floors 20% WCoin and 80% Bless or Soul (1, 10, 20 or 30 at 50, 15, 10 and 5%).
-WITH rules(v) AS (SELECT '{"MonsterCount": 20, "BossLevelsPerFloor": 3, "BossWCoinPerFloor": 25, "JewelPercent": 80,
-  "JewelAmounts": {"$id": "", "$values": [{"$id": "", "Amount": 1, "Weight": 50}, {"$id": "", "Amount": 10, "Weight": 15}, {"$id": "", "Amount": 20, "Weight": 10}, {"$id": "", "Amount": 30, "Weight": 5}]},
-  "Jewels": {"$id": "", "$values": [{"$id": "", "Group": 14, "Number": 13, "Packed": 30}, {"$id": "", "Group": 14, "Number": 14, "Packed": 31}]}}'::jsonb),
+-- The rules on the stored plugin settings: 20 monsters, bosses at level 3 x floor. Prizes since 14 December 2026
+-- (owner): common floors 30% 25 WCoin, else Bless or Soul; up to floor 30 one jewel (70%); 31-60 one (65%) or a
+-- bundle of 10 (5%); 61-90 one (50%), 10 (15%) or 20 (5%); 91 on one (40%), 10 (15%), 20 (10%) or 30 (5%).
+-- Bosses give floor x 10 WCoin up to 30, x 15 up to 60, x 20 up to 90 and x 25 above.
+WITH rules(v) AS (SELECT '{"MonsterCount": 20, "BossLevelsPerFloor": 3, "FloorWCoin": 25, "RewardTiers": {"$id": "", "$values": [{"$id": "", "UpToFloor": 30, "BossWCoinPerFloor": 10, "JewelAmounts": {"$id": "", "$values": [{"$id": "", "Amount": 1, "Weight": 70}]}}, {"$id": "", "UpToFloor": 60, "BossWCoinPerFloor": 15, "JewelAmounts": {"$id": "", "$values": [{"$id": "", "Amount": 1, "Weight": 65}, {"$id": "", "Amount": 10, "Weight": 5}]}}, {"$id": "", "UpToFloor": 90, "BossWCoinPerFloor": 20, "JewelAmounts": {"$id": "", "$values": [{"$id": "", "Amount": 1, "Weight": 50}, {"$id": "", "Amount": 10, "Weight": 15}, {"$id": "", "Amount": 20, "Weight": 5}]}}, {"$id": "", "UpToFloor": 0, "BossWCoinPerFloor": 25, "JewelAmounts": {"$id": "", "$values": [{"$id": "", "Amount": 1, "Weight": 40}, {"$id": "", "Amount": 10, "Weight": 15}, {"$id": "", "Amount": 20, "Weight": 10}, {"$id": "", "Amount": 30, "Weight": 5}]}}]}, "Jewels": {"$id": "", "$values": [{"$id": "", "Group": 14, "Number": 13, "Packed": 30}, {"$id": "", "Group": 14, "Number": 14, "Packed": 31}]}}'::jsonb),
 changed AS (
- UPDATE config."PlugInConfiguration" c SET "CustomConfiguration"=(c."CustomConfiguration"::jsonb || rules.v)::text
+ UPDATE config."PlugInConfiguration" c
+ SET "CustomConfiguration"=((c."CustomConfiguration"::jsonb - 'BossWCoinPerFloor' - 'JewelPercent' - 'JewelAmounts') || rules.v)::text
  FROM rules
  WHERE c."TypeId"='6d1f2c58-3f0b-4b7e-8a55-91d3c7e0b482' AND c."CustomConfiguration" IS NOT NULL
-   AND c."CustomConfiguration"::jsonb || rules.v <> c."CustomConfiguration"::jsonb
+   AND ((c."CustomConfiguration"::jsonb - 'BossWCoinPerFloor' - 'JewelPercent' - 'JewelAmounts') || rules.v) <> c."CustomConfiguration"::jsonb
  RETURNING 1
 ) INSERT INTO changed_tower SELECT * FROM changed;
 
