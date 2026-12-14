@@ -587,17 +587,13 @@ WITH updated AS (
 ) INSERT INTO hunt_changed SELECT * FROM updated;
 
 -- Map mini-bosses (since 14 December 2026): Ice Queen (25, Devias) and Gorgon (18, Dungeon 3) return 30 minutes
--- after their death, have three times the Season 6 health, defense, damage, attack rate and defense rate (written
--- out, so a rerun never triples them again) and always drop one loose Lahap jewel (Bless, Soul, Life, Creation,
--- Guardian, Harmony, Chaos) besides their own roll. Gorgon is also the boss wave of Devil Square 1, which shares them.
-CREATE TEMP TABLE hunt_minibosses ON COMMIT DROP AS
-SELECT m."Id" AS monster, c.id AS cfg, md5('mekka/mini-boss/jewel/' || c.id)::uuid AS bag
-FROM hunt_config c JOIN config."MonsterDefinition" m ON m."GameConfigurationId" = c.id AND m."Number" IN (25, 18);
-
+-- after their death and have three times the Season 6 health, defense, damage, attack rate and defense rate (written
+-- out, so a rerun never triples them again). Their sure jewel outside the Devil Square is the MiniBossJewelPlugIn's,
+-- so the Devil Square bosses keep their own 3 jewels. Gorgon is also the boss wave of Devil Square 1 and shares the stats.
 WITH updated AS (
- UPDATE config."MonsterDefinition" m SET "RespawnDelay" = interval '30 minutes', "NumberOfMaximumItemDrops" = 2
- FROM hunt_minibosses b
- WHERE m."Id" = b.monster AND (m."RespawnDelay", m."NumberOfMaximumItemDrops") IS DISTINCT FROM (interval '30 minutes', 2) RETURNING 1
+ UPDATE config."MonsterDefinition" m SET "RespawnDelay" = interval '30 minutes'
+ FROM hunt_config c
+ WHERE m."GameConfigurationId" = c.id AND m."Number" IN (25, 18) AND m."RespawnDelay" IS DISTINCT FROM interval '30 minutes' RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM updated;
 
 WITH mini_stats(number, health, defense, min_dmg, max_dmg, attack_rate, defense_rate) AS (
@@ -619,25 +615,6 @@ WITH mini_stats(number, health, defense, min_dmg, max_dmg, attack_rate, defense_
  WHERE a."MonsterDefinitionId" = w.monster AND a."AttributeDefinitionId" = w.attribute
    AND a."Value" IS DISTINCT FROM w.value::real RETURNING 1
 ) INSERT INTO hunt_changed SELECT * FROM updated;
-
-WITH updated AS (
- INSERT INTO config."DropItemGroup" ("Id","GameConfigurationId","Description","ItemType","ItemLevel","Chance")
- SELECT DISTINCT bag, cfg, 'Mini-boss - jewel (always)', 0, 0, 1.0 FROM hunt_minibosses
- ON CONFLICT ("Id") DO UPDATE SET "Chance" = excluded."Chance", "Description" = excluded."Description"
- WHERE (config."DropItemGroup"."Chance", config."DropItemGroup"."Description") IS DISTINCT FROM (excluded."Chance", excluded."Description") RETURNING 1
-) INSERT INTO hunt_changed SELECT * FROM updated;
-
-WITH added AS (
- INSERT INTO config."DropItemGroupItemDefinition" ("DropItemGroupId","ItemDefinitionId")
- SELECT DISTINCT b.bag, j."SingleJewelId" FROM hunt_minibosses b
- JOIN config."JewelMix" j ON j."GameConfigurationId" = b.cfg AND j."Number" IN (0,1,2,3,4,6,7)
- ON CONFLICT DO NOTHING RETURNING 1
-) INSERT INTO hunt_changed SELECT * FROM added;
-
-WITH added AS (
- INSERT INTO config."MonsterDefinitionDropItemGroup" ("MonsterDefinitionId","DropItemGroupId")
- SELECT monster, bag FROM hunt_minibosses ON CONFLICT DO NOTHING RETURNING 1
-) INSERT INTO hunt_changed SELECT * FROM added;
 
 SELECT CASE WHEN EXISTS(SELECT FROM hunt_changed) THEN 1 ELSE 0 END;
 COMMIT;
