@@ -93,6 +93,9 @@ public class GensViewPlugIn : IGensViewPlugIn
             GensLeaveResult.NotJoined => GensLeaveResponse.GensLeaveResult.NotJoined,
             GensLeaveResult.GuildMaster => GensLeaveResponse.GensLeaveResult.GuildMasterCannotLeave,
             GensLeaveResult.DifferentGensNpc => GensLeaveResponse.GensLeaveResult.DifferentGensNpc,
+
+            // The original client has no text for it; the MekkaMU client shows "the guild master chooses the gens".
+            GensLeaveResult.GuildMember => (GensLeaveResponse.GensLeaveResult)4,
             _ => throw new ArgumentException($"Unhandled case {result}.", nameof(result)),
         };
     }

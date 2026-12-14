@@ -28,4 +28,9 @@ public enum GensLeaveResult
     /// The player is member of a different gens than the one of the npc.
     /// </summary>
     DifferentGensNpc,
+
+    /// <summary>
+    /// The player is a member of a guild, whose master chooses the gens of the guild.
+    /// </summary>
+    GuildMember,
 }

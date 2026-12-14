@@ -141,6 +141,53 @@ public class GensActionsTest
     }
 
     /// <summary>
+    /// Tests that only the guild master joins and leaves a gens at the npc, when the guild master chooses the gens of the guild.
+    /// </summary>
+    [Test]
+    public async Task GuildMasterChoosesGensAsync()
+    {
+        var configuration = new GensConfiguration { GuildMasterChoosesGens = true };
+        var member = await CreatePlayerAsync(DuprianNpcNumber, configuration).ConfigureAwait(false);
+        var memberView = Mock.Get(member.ViewPlugIns.GetPlugIn<IGensViewPlugIn>()!);
+        member.GuildStatus = new GuildMemberStatus(1, GuildPosition.NormalMember);
+
+        await this._actions.JoinAsync(member, GensType.Duprian).ConfigureAwait(false);
+        memberView.Verify(v => v.ShowJoinResultAsync(GensJoinResult.GuildMember, GensType.Duprian), Times.Once);
+        Assert.That(member.GensMember, Is.Null);
+
+        Assert.That(await GensGuildRules.FollowGensAsync(member, GensType.Duprian, configuration).ConfigureAwait(false), Is.True);
+        Assert.That(member.GensMember?.Gens, Is.EqualTo(GensType.Duprian));
+        await this._actions.LeaveAsync(member).ConfigureAwait(false);
+        memberView.Verify(v => v.ShowLeaveResultAsync(GensLeaveResult.GuildMember), Times.Once);
+        Assert.That(member.GensMember?.Gens, Is.EqualTo(GensType.Duprian));
+
+        var master = await CreatePlayerAsync(DuprianNpcNumber, configuration).ConfigureAwait(false);
+        var masterView = Mock.Get(master.ViewPlugIns.GetPlugIn<IGensViewPlugIn>()!);
+        master.GuildStatus = new GuildMemberStatus(1, GuildPosition.GuildMaster);
+        await this._actions.JoinAsync(master, GensType.Duprian).ConfigureAwait(false);
+        masterView.Verify(v => v.ShowJoinResultAsync(GensJoinResult.Success, GensType.Duprian), Times.Once);
+        await this._actions.LeaveAsync(master).ConfigureAwait(false);
+        masterView.Verify(v => v.ShowLeaveResultAsync(GensLeaveResult.Success), Times.Once);
+    }
+
+    /// <summary>
+    /// Tests that a guild member which follows its guild master into the other gens starts over with its contribution.
+    /// </summary>
+    [Test]
+    public async Task FollowingIntoOtherGensResetsContributionAsync()
+    {
+        var configuration = new GensConfiguration { GuildMasterChoosesGens = true };
+        var player = await CreatePlayerAsync(VanertNpcNumber, configuration).ConfigureAwait(false);
+        await this._actions.JoinAsync(player, GensType.Vanert).ConfigureAwait(false);
+        player.GensMember!.Contribution = 5000;
+
+        Assert.That(await GensGuildRules.FollowGensAsync(player, GensType.Duprian, configuration).ConfigureAwait(false), Is.True);
+        Assert.That(player.GensMember.Gens, Is.EqualTo(GensType.Duprian));
+        Assert.That(player.GensMember.Contribution, Is.EqualTo(configuration.StartingContribution));
+        Assert.That(await GensGuildRules.FollowGensAsync(player, GensType.Duprian, configuration).ConfigureAwait(false), Is.False);
+    }
+
+    /// <summary>
     /// Tests that a player which left a gens has to wait the configured time, until it can join again.
     /// </summary>
     [Test]

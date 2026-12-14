@@ -74,6 +74,10 @@ public class GensActions
         if (result == GensJoinResult.Success)
         {
             await player.ShowChangedGensAsync().ConfigureAwait(false);
+            if (configuration.GuildMasterChoosesGens)
+            {
+                await GensGuildRules.MoveGuildAsync(player, gens, configuration).ConfigureAwait(false);
+            }
         }
     }
 
@@ -104,7 +108,7 @@ public class GensActions
         var result = await player.RunPersistenceExclusiveAsync(async () =>
         {
             var member = await player.GetGensMemberAsync().ConfigureAwait(false);
-            var requirementsResult = CheckLeaveRequirements(player, member, npcGens);
+            var requirementsResult = CheckLeaveRequirements(player, member, npcGens, configuration);
             if (requirementsResult != GensLeaveResult.Success)
             {
                 return requirementsResult;
@@ -129,6 +133,10 @@ public class GensActions
         if (result == GensLeaveResult.Success)
         {
             await player.ShowChangedGensAsync().ConfigureAwait(false);
+            if (configuration.GuildMasterChoosesGens)
+            {
+                await GensGuildRules.MoveGuildAsync(player, GensType.None, configuration).ConfigureAwait(false);
+            }
         }
     }
 
@@ -301,6 +309,12 @@ public class GensActions
             return GensJoinResult.InParty;
         }
 
+        if (configuration.GuildMasterChoosesGens)
+        {
+            // The guild master chooses the gens of the guild; the members follow it.
+            return GensGuildRules.FollowsGuildMaster(player) ? GensJoinResult.GuildMember : GensJoinResult.Success;
+        }
+
         // A guild only binds its members to a gens when guilds require one; otherwise
         // the guild members could never join a gens, because they already have a guild.
         if (configuration.GuildRequiresGens && player.GuildStatus is { } guildStatus)
@@ -313,7 +327,7 @@ public class GensActions
         return GensJoinResult.Success;
     }
 
-    private static GensLeaveResult CheckLeaveRequirements(Player player, GensMember? member, GensType npcGens)
+    private static GensLeaveResult CheckLeaveRequirements(Player player, GensMember? member, GensType npcGens, GensConfiguration configuration)
     {
         if (member is not { Gens: not GensType.None })
         {
@@ -323,6 +337,12 @@ public class GensActions
         if (member.Gens != npcGens)
         {
             return GensLeaveResult.DifferentGensNpc;
+        }
+
+        if (configuration.GuildMasterChoosesGens)
+        {
+            // The guild master takes the guild out of the gens; the members can't leave on their own.
+            return GensGuildRules.FollowsGuildMaster(player) ? GensLeaveResult.GuildMember : GensLeaveResult.Success;
         }
 
         if (player.GuildStatus?.Position == GuildPosition.GuildMaster)

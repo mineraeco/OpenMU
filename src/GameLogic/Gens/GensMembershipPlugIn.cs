@@ -15,7 +15,7 @@ using MUnique.OpenMU.PlugIns;
 [PlugIn]
 [Display(Name = nameof(PlugInResources.GensMembershipPlugIn_Name), Description = nameof(PlugInResources.GensMembershipPlugIn_Description), ResourceType = typeof(PlugInResources))]
 [Guid("8F4E1A62-0B7C-4D39-A5E8-2C6D9B3F7E14")]
-public class GensMembershipPlugIn : IPlayerStateChangedPlugIn, IObjectAddedToMapPlugIn
+public class GensMembershipPlugIn : IPlayerStateChangedPlugIn, IObjectAddedToMapPlugIn, IGuildAssignedPlugIn
 {
     /// <inheritdoc />
     public async ValueTask PlayerStateChangedAsync(Player player, State previousState, State currentState)
@@ -48,5 +48,19 @@ public class GensMembershipPlugIn : IPlayerStateChangedPlugIn, IObjectAddedToMap
         {
             await player.InvokeViewPlugInAsync<IGensViewPlugIn>(p => p.ShowGensInfoAsync()).ConfigureAwait(false);
         }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask GuildAssignedAsync(Player player)
+    {
+        // A guild member follows the gens of its guild master, when it joins the guild or enters the game.
+        if (GensFeaturePlugIn.GetConfiguration(player.GameContext) is not { GuildMasterChoosesGens: true } configuration
+            || !GensGuildRules.FollowsGuildMaster(player)
+            || await GensGuildRules.GetGuildMasterGensAsync(player).ConfigureAwait(false) is not { } gens)
+        {
+            return;
+        }
+
+        await GensGuildRules.FollowGensAsync(player, gens, configuration).ConfigureAwait(false);
     }
 }

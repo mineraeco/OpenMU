@@ -201,5 +201,17 @@ REVOKE ALL ON FUNCTION mu_plugins.gens_war_add(uuid,smallint,integer), mu_plugin
 GRANT EXECUTE ON FUNCTION mu_plugins.gens_war_add(uuid,smallint,integer), mu_plugins.gens_war_winner(),
  mu_plugins.gens_war_board(uuid,integer) TO guild;
 
+-- The guild master chooses the gens of the whole guild, and only guilds of the same gens form an alliance.
+WITH changed AS (
+  UPDATE config."PlugInConfiguration"
+     SET "CustomConfiguration" = regexp_replace(
+           regexp_replace(regexp_replace("CustomConfiguration", '"GuildMasterChoosesGens":\s*false', '"GuildMasterChoosesGens": true'),
+             '"AllianceRequiresSameGens":\s*false', '"AllianceRequiresSameGens": true'),
+           '"AllianceRequiresSameGens": true(\s*)}\s*$', '"AllianceRequiresSameGens": true,\1"GuildMasterChoosesGens": true\1}')
+   WHERE "TypeId" = '3c2b9d57-6e1a-4f84-9b0d-7a5e2c8f1d46'
+     AND "CustomConfiguration" NOT LIKE '%"GuildMasterChoosesGens": true%'
+  RETURNING 1
+) INSERT INTO gens_changed SELECT * FROM changed;
+
 SELECT count(*) FROM gens_changed;
 COMMIT;

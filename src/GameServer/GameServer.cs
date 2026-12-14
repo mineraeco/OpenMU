@@ -13,6 +13,7 @@ using MUnique.OpenMU.DataModel.Configuration;
 using MUnique.OpenMU.DataModel.Configuration.Items;
 using MUnique.OpenMU.DataModel.Entities;
 using MUnique.OpenMU.GameLogic;
+using MUnique.OpenMU.GameLogic.PlugIns;
 using MUnique.OpenMU.GameLogic.Discord;
 using MUnique.OpenMU.GameLogic.ItemFormulas;
 using MUnique.OpenMU.GameLogic.Properties;
@@ -396,6 +397,10 @@ public sealed partial class GameServer : IGameServer, IDisposable, IAsyncDisposa
         player.GuildStatus = guildStatus;
         await player.ForEachWorldObserverAsync<IAssignPlayersToGuildPlugIn>(p => p.AssignPlayerToGuildAsync(player, true), true).ConfigureAwait(false);
         await this.Context.RegisterGuildMemberAsync(player).ConfigureAwait(false);
+        if (this._gameContext.PlugInManager.GetPlugInPoint<IGuildAssignedPlugIn>() is { } plugInPoint)
+        {
+            await plugInPoint.GuildAssignedAsync(player).ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />

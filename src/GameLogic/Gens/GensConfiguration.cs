@@ -186,6 +186,13 @@ public class GensConfiguration
     public bool AllianceRequiresSameGens { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the guild master chooses the gens of the whole guild.
+    /// The other guild members can't join or leave a gens at the npc; they follow the gens of the guild master,
+    /// also when they join the guild. A member which changes its gens this way starts over with its contribution.
+    /// </summary>
+    public bool GuildMasterChoosesGens { get; set; }
+
+    /// <summary>
     /// Gets the gens of the npc with the specified number.
     /// </summary>
     /// <param name="npcNumber">The number of the npc.</param>
