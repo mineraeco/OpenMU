@@ -229,5 +229,12 @@ $$;
 REVOKE ALL ON FUNCTION mu_plugins.coliseum_settle(uuid,smallint,smallint,smallint), mu_plugins.coliseum_bet(uuid,uuid,smallint,integer), mu_plugins.coliseum_start(uuid,uuid,uuid,integer,text), mu_plugins.coliseum_refusal(uuid,uuid,text), mu_plugins.coliseum_leaderboard(uuid,boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mu_plugins.coliseum_settle(uuid,smallint,smallint,smallint), mu_plugins.coliseum_bet(uuid,uuid,smallint,integer), mu_plugins.coliseum_start(uuid,uuid,uuid,integer,text), mu_plugins.coliseum_refusal(uuid,uuid,text), mu_plugins.coliseum_leaderboard(uuid,boolean) TO guild;
 
+-- The portal reads the same board (since 14 December 2026).
+DO $$ BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'mekka_portal') THEN
+        GRANT USAGE ON SCHEMA mu_plugins TO mekka_portal;
+        GRANT EXECUTE ON FUNCTION mu_plugins.coliseum_leaderboard(uuid,boolean) TO mekka_portal;
+    END IF;
+END $$;
 SELECT count(*) FROM changed_coliseum;
 COMMIT;

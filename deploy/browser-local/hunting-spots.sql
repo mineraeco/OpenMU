@@ -1,7 +1,17 @@
 -- Additional hunting spots for the browser server. Coordinates are the centers of 5-by-5 spawn areas.
 -- Existing spawn areas have their own identities, even when their coordinates overlap.
 -- A spot that already exists gets the quantity below; native spawn areas are never touched.
-WITH spots(map_number, monster_number, x, y, quantity) AS (
+-- Retired spots are deleted, which also takes them out of the Spots menu: the Ice Queen of Devias and the
+-- Gorgon of Dungeon 3 (since 14 December 2026; they are map mini-bosses again, see mekkamu-hunting.sql).
+WITH retired(map_number, monster_number, x, y) AS (
+    VALUES (2, 25, 43, 211), (1, 18, 26, 93)
+), removed AS (
+    DELETE FROM config."MonsterSpawnArea" a
+    USING retired r, config."GameMapDefinition" m
+    WHERE m."Number" = r.map_number
+      AND a."Id" = md5(concat_ws('/', 'browser/hunting-spot', m."Id", r.monster_number, r.x, r.y))::uuid
+    RETURNING 1
+), spots(map_number, monster_number, x, y, quantity) AS (
     VALUES
         -- Lorencia
         (0, 3, 185, 125, 7), -- Spider
@@ -51,7 +61,6 @@ WITH spots(map_number, monster_number, x, y, quantity) AS (
         (2, 20, 242, 196, 7), -- Elite Yeti
         (2, 20, 208, 184, 7), -- Elite Yeti
         (2, 20, 199, 239, 7), -- Elite Yeti
-        (2, 25, 43, 211, 7), -- Ice Queen
         -- Dungeon
         (1, 14, 119, 232, 7), -- Skeleton Warrior
         (1, 14, 88, 241, 7), -- Skeleton Warrior
@@ -70,7 +79,6 @@ WITH spots(map_number, monster_number, x, y, quantity) AS (
         (1, 9, 6, 6, 7), -- Thunder Lich
         (1, 8, 14, 60, 7), -- Poison Bull
         (1, 10, 35, 57, 7), -- Dark Knight
-        (1, 18, 26, 93, 7), -- Gorgon
         (1, 8, 39, 114, 7), -- Poison Bull
         (1, 10, 15, 107, 7), -- Dark Knight
         -- Arena
@@ -269,4 +277,4 @@ WITH spots(map_number, monster_number, x, y, quantity) AS (
         WHERE config."MonsterSpawnArea"."Quantity" IS DISTINCT FROM EXCLUDED."Quantity"
     RETURNING 1
 )
-SELECT count(*) FROM added;
+SELECT (SELECT count(*) FROM added) + (SELECT count(*) FROM removed);

@@ -221,5 +221,12 @@ changed AS (
  RETURNING 1
 ) INSERT INTO changed_tower SELECT * FROM changed;
 
+-- The portal reads the same board (since 14 December 2026).
+DO $$ BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'mekka_portal') THEN
+        GRANT USAGE ON SCHEMA mu_plugins TO mekka_portal;
+        GRANT EXECUTE ON FUNCTION mu_plugins.tower_leaderboard(uuid) TO mekka_portal;
+    END IF;
+END $$;
 SELECT count(*) FROM changed_tower;
 COMMIT;
