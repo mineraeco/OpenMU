@@ -109,6 +109,7 @@ public class SellItemToNpcAction
         await player.InvokeViewPlugInAsync<IItemSoldToNpcPlugIn>(p => p.ItemSoldToNpcAsync(true)).ConfigureAwait(false);
 
         player.GameContext.PlugInManager.GetPlugInPoint<IItemSoldToMerchantPlugIn>()?.ItemSold(player, item, player.OpenedNpc!);
+        player.GameContext.PlugInManager.GetPlugInPoint<IPlayerMoneyEarnedPlugIn>()?.MoneyEarned(player, sellingPrice);
         return true;
     }
 }

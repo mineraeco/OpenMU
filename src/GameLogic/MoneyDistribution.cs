@@ -5,6 +5,7 @@
 namespace MUnique.OpenMU.GameLogic;
 
 using MUnique.OpenMU.GameLogic.Attributes;
+using MUnique.OpenMU.GameLogic.PlugIns;
 
 /// <summary>
 /// Splits a money drop between players and hands it over to them.
@@ -133,7 +134,13 @@ internal static class MoneyDistribution
     public static bool TryPay(Player player, uint amount)
     {
         var amountToAdd = GetAmountToAdd(player, amount);
-        return amountToAdd > 0 && player.TryAddMoney(amountToAdd);
+        if (amountToAdd <= 0 || !player.TryAddMoney(amountToAdd))
+        {
+            return false;
+        }
+
+        player.GameContext.PlugInManager.GetPlugInPoint<IPlayerMoneyEarnedPlugIn>()?.MoneyEarned(player, amountToAdd);
+        return true;
     }
 
     /// <summary>

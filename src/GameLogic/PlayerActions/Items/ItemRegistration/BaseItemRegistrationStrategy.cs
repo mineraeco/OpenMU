@@ -119,7 +119,11 @@ public abstract class BaseItemRegistrationStrategy : IItemRegistrationStrategy
             int zenReward = rule.RewardZen;
             if (zenReward > 0)
             {
-                player.TryAddMoney(zenReward);
+                if (player.TryAddMoney(zenReward))
+                {
+                    player.GameContext.PlugInManager.GetPlugInPoint<PlugIns.IPlayerMoneyEarnedPlugIn>()?.MoneyEarned(player, zenReward);
+                }
+
                 await player.InvokeViewPlugInAsync<Views.Inventory.IUpdateMoneyPlugIn>(
                     p => p.UpdateMoneyAsync()).ConfigureAwait(false);
             }
