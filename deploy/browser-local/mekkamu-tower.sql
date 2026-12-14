@@ -7,78 +7,109 @@ SELECT "GameConfigurationId" AS id FROM config."AttributeDefinition"
 WHERE "Id"='195474d6-59a2-4033-9c30-8628ecc0097e';
 CREATE TEMP TABLE changed_tower (n int) ON COMMIT DROP;
 
--- The ground from 142,120 on (Lost Tower pieces, mekkamu-memo torre-infinita/planta-lost-tower.py): s is the safe entrance, a dot is free, # is blocked. Everything else is blocked.
+-- The ground from 94 on (Dungeon pieces, mekkamu-memo torre-infinita/planta-torre.py, its server-rows.sql): s is the safe
+-- entrance, a dot is free, # is blocked. Everything else is blocked. Since 14 December 2026 the map has six rooms: the hall
+-- behind the corridor and five more (swamp, maze, traps, cross, swamp with traps), one picked at random for each later floor.
 CREATE TEMP TABLE tower_plan (y int, tiles text) ON COMMIT DROP;
 INSERT INTO tower_plan VALUES
- (120,'########################################'),
- (121,'########################################'),
- (122,'#########sssssssssssssssssssss##########'),
- (123,'#########sssssssssssssssssssss##########'),
- (124,'#########sssssssssssssssssssss##########'),
- (125,'#########sssssssssssssssssssss##########'),
- (126,'#########sssssssssssssssssssss##########'),
- (127,'#########sssssssssssssssssssss##########'),
- (128,'#########sssssssssssssssssssss##########'),
- (129,'#########sssssssssssssssssssss##########'),
- (130,'#########sssssssssssssssssssss##########'),
- (131,'#########sssssssssssssssssssss##########'),
- (132,'#########sssssssssssssssssssss##########'),
- (133,'#########sssssssssssssssssssss##########'),
- (134,'#########sssssssssssssssssssss##########'),
- (135,'###############.........################'),
- (136,'###############.........################'),
- (137,'###############.........################'),
- (138,'###############.........################'),
- (139,'###############.........################'),
- (140,'###############.........################'),
- (141,'###############.........################'),
- (142,'###############.........################'),
- (143,'###############.........################'),
- (144,'###############.........################'),
- (145,'###############.........################'),
- (146,'###############.........################'),
- (147,'###############.........################'),
- (148,'###############.........################'),
- (149,'###############.........################'),
- (150,'###############.........################'),
- (151,'###############.........################'),
- (152,'######............................######'),
- (153,'######............................######'),
- (154,'######............................######'),
- (155,'######............................######'),
- (156,'######............................######'),
- (157,'######............................######'),
- (158,'######............................######'),
- (159,'######............................######'),
- (160,'######............................######'),
- (161,'######............................######'),
- (162,'######............................######'),
- (163,'######............................######'),
- (164,'######............................######'),
- (165,'######............................######'),
- (166,'######............................######'),
- (167,'######............................######'),
- (168,'######............................######'),
- (169,'######............................######'),
- (170,'######............................######'),
- (171,'######............................######'),
- (172,'######............................######'),
- (173,'######............................######'),
- (174,'######............................######'),
- (175,'######............................######'),
- (176,'######............................######'),
- (177,'######............................######'),
- (178,'######............................######'),
- (179,'######............................######'),
- (180,'##################...###################'),
- (181,'##################...###################'),
- (182,'##################...###################');
+ (84,'######............................#############################..........#############################............................######'),
+ (85,'######............................#############################..........#############################............................######'),
+ (86,'######............................#############################..........#############################............................######'),
+ (87,'######............................#############################..........#############################............................######'),
+ (88,'######............................#############################..........#############################............................######'),
+ (89,'######............................#############################..........#############################............................######'),
+ (90,'######............................#############################..........#############################.....##.....................######'),
+ (91,'######............................#############################..........#############################.....##.....................######'),
+ (92,'######............................#############################..........#############################............................######'),
+ (93,'######............................####################............................####################............................######'),
+ (94,'######............................####################............................####################............................######'),
+ (95,'######............................####################............................####################............................######'),
+ (96,'######............................####################............................####################........##..................######'),
+ (97,'######............................####################............................####################........##..................######'),
+ (98,'######............................####################............................####################............................######'),
+ (99,'######............................####################............................####################............................######'),
+ (100,'######............................####################............................####################.....................##.....######'),
+ (101,'######............................####################............................####################.....................##.....######'),
+ (102,'######............................####################............................####################.......................##...######'),
+ (103,'######............................#############################..........#############################.......................##...######'),
+ (104,'######............................#############################..........#############################............................######'),
+ (105,'######............................#############################..........#############################............................######'),
+ (106,'######............................#############################..........#############################............................######'),
+ (107,'######............................#############################..........#############################............................######'),
+ (108,'######............................#############################..........#############################............................######'),
+ (109,'######............................#############################..........#############################............................######'),
+ (110,'######............................#############################..........#############################............................######'),
+ (111,'######............................#############################..........#############################............................######'),
+ (112,'##################...#############################################...#############################################...###################'),
+ (113,'##################...#############################################...#############################################...###################'),
+ (114,'##################...#############################################...#############################################...###################'),
+ (122,'#########################################################sssssssssssssssssssss##########################################################'),
+ (123,'#########################################################sssssssssssssssssssss##########################################################'),
+ (124,'#########################################################sssssssssssssssssssss##########################################################'),
+ (125,'#########################################################sssssssssssssssssssss##########################################################'),
+ (126,'#########################################################sssssssssssssssssssss##########################################################'),
+ (127,'#########################################################sssssssssssssssssssss##########################################################'),
+ (128,'#########################################################sssssssssssssssssssss##########################################################'),
+ (129,'#########################################################sssssssssssssssssssss##########################################################'),
+ (130,'#########################################################sssssssssssssssssssss##########################################################'),
+ (131,'#########################################################sssssssssssssssssssss##########################################################'),
+ (132,'#########################################################sssssssssssssssssssss##########################################################'),
+ (133,'#########################################################sssssssssssssssssssss##########################################################'),
+ (134,'#########################################################sssssssssssssssssssss##########################################################'),
+ (135,'###############################################################.........################################################################'),
+ (136,'###############################################################.........################################################################'),
+ (137,'###############################################################.........################################################################'),
+ (138,'###############################################################.........################################################################'),
+ (139,'###############################################################.........################################################################'),
+ (140,'###############################################################.........################################################################'),
+ (141,'###############################################################.........################################################################'),
+ (142,'###############################################################.........################################################################'),
+ (143,'###############################################################.........################################################################'),
+ (144,'###############################################################.........################################################################'),
+ (145,'###############################################################.........################################################################'),
+ (146,'###############################################################.........################################################################'),
+ (147,'###############################################################.........################################################################'),
+ (148,'###############################################################.........################################################################'),
+ (149,'###############################################################.........################################################################'),
+ (150,'###############################################################.........################################################################'),
+ (151,'###############################################################.........################################################################'),
+ (152,'######............................####################............................####################...............#............######'),
+ (153,'######............................####################............................####################...............#............######'),
+ (154,'######............................####################............................####################...............#............######'),
+ (155,'######............................####################............................####################...#############.......#....######'),
+ (156,'######............................####################............................####################.......#...............#....######'),
+ (157,'######............................####################............................####################.......#...............#....######'),
+ (158,'######............................####################............................####################.......#...............#....######'),
+ (159,'######.................##.........####################............................########################...#########...#...###########'),
+ (160,'######................###.........####################............................####################...#...............#........######'),
+ (161,'######................##..........####################............................####################...#...............#........######'),
+ (162,'######............................####################............................####################...#...............#........######'),
+ (163,'######...................##.......####################............................####################...#####.......#####...#....######'),
+ (164,'######...................##.......####################............................####################.......#...............#....######'),
+ (165,'######............................####################............................####################.......#...............#....######'),
+ (166,'######.........##.................####################............................####################.......#...............#....######'),
+ (167,'######.........##..........##.....####################............................####################...#...#...#.......#...#....######'),
+ (168,'######.................##..##.....####################............................####################...#.......#.......#........######'),
+ (169,'######.................##.........####################............................####################...#.......#.......#........######'),
+ (170,'######............................####################............................####################...#.......#.......#........######'),
+ (171,'######............................####################............................####################...#####...#...#########....######'),
+ (172,'######............................####################............................####################.......#.......#.......#....######'),
+ (173,'######................##..........####################............................####################.......#.......#.......#....######'),
+ (174,'######................##..........####################............................####################.......#.......#.......#....######'),
+ (175,'######............................####################............................####################...#...#...#####...#...#....######'),
+ (176,'######............................####################............................####################...#...............#........######'),
+ (177,'######............................####################............................####################...#...............#........######'),
+ (178,'######............................####################............................####################...#...............#........######'),
+ (179,'######............................####################............................####################...#...............#........######'),
+ (180,'##################...#############################################...#############################################...###################'),
+ (181,'##################...#############################################...#############################################...###################'),
+ (182,'##################...#############################################...#############################################...###################');
 
 WITH terrain AS (
  SELECT '\x000000'::bytea || string_agg(
-   CASE coalesce(substr(p.tiles, x-141, 1), '') WHEN '.' THEN '\x00'::bytea WHEN 's' THEN '\x01'::bytea ELSE '\x04'::bytea END,
+   CASE coalesce(substr(p.tiles, x-93, 1), '') WHEN '.' THEN '\x00'::bytea WHEN 's' THEN '\x01'::bytea ELSE '\x04'::bytea END,
    ''::bytea ORDER BY y.y, x) AS data
- FROM generate_series(0,255) y(y) CROSS JOIN generate_series(0,255) x LEFT JOIN tower_plan p ON p.y=y.y AND x BETWEEN 142 AND 181
+ FROM generate_series(0,255) y(y) CROSS JOIN generate_series(0,255) x LEFT JOIN tower_plan p ON p.y=y.y AND x BETWEEN 94 AND 229
 ), changed AS (
  INSERT INTO config."GameMapDefinition" AS map ("Id","GameConfigurationId","SafezoneMapId","Number","Name","TerrainData","ExpMultiplier","Discriminator","IntroducedIn","IsActive")
  SELECT md5('mekkamu/tower/map/'||c.id)::uuid, c.id, town."Id", 82, 'Infinite Tower||pt=Torre Infinita||es=Torre Infinita', t.data, 1, 0, 0, true
@@ -106,6 +137,13 @@ WITH changed AS (
    interval '0', interval '5 minutes', interval '0', 1, false, false, 1, 400, 1, 400, 0, false, true, 0, 0, false, 1
  FROM mekka_config c
  ON CONFLICT ("Id") DO NOTHING
+ RETURNING 1
+) INSERT INTO changed_tower SELECT * FROM changed;
+
+-- The party tower takes a whole party (since 14 December 2026); the plugin keeps the solo tower to one character.
+WITH changed AS (
+ UPDATE config."MiniGameDefinition" SET "MaximumPlayerCount"=5, "AllowParty"=true
+ WHERE "Id" IN (SELECT md5('mekkamu/tower/game/'||id)::uuid FROM mekka_config) AND ("MaximumPlayerCount","AllowParty") IS DISTINCT FROM (5,true)
  RETURNING 1
 ) INSERT INTO changed_tower SELECT * FROM changed;
 
@@ -140,38 +178,47 @@ WITH changed AS (
  RETURNING 1
 ) INSERT INTO changed_tower SELECT * FROM changed;
 
--- One row for each floor a character cleared, with what it got. The next floor is the highest one plus 1.
+-- One row for each floor a character cleared, with what it got, apart for the solo and the party tower (party, since
+-- 14 December 2026). The next floor of a tower is its highest one plus 1.
 CREATE TABLE IF NOT EXISTS mu_plugins.tower_clear (
  character_id uuid NOT NULL REFERENCES data."Character"("Id") ON DELETE CASCADE, floor integer NOT NULL CHECK (floor>0),
  cleared_at timestamptz NOT NULL DEFAULT now(), wcoin integer NOT NULL, items jsonb NOT NULL, PRIMARY KEY (character_id, floor));
+ALTER TABLE mu_plugins.tower_clear ADD COLUMN IF NOT EXISTS party boolean NOT NULL DEFAULT false;
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname='tower_clear_pkey' AND pg_get_constraintdef(oid) LIKE '%party%') THEN
+        ALTER TABLE mu_plugins.tower_clear DROP CONSTRAINT IF EXISTS tower_clear_pkey;
+        ALTER TABLE mu_plugins.tower_clear ADD CONSTRAINT tower_clear_pkey PRIMARY KEY (character_id, party, floor);
+    END IF;
+END $$;
 
-CREATE OR REPLACE FUNCTION mu_plugins.tower_best(actor uuid)
+CREATE OR REPLACE FUNCTION mu_plugins.tower_best(actor uuid, in_party boolean)
 RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
-SELECT coalesce(max(floor),0) FROM mu_plugins.tower_clear WHERE character_id=actor;
+SELECT coalesce(max(floor),0) FROM mu_plugins.tower_clear WHERE character_id=actor AND party=in_party;
 $$;
 
--- The WCoin of a floor is paid once for each account. The grant is the record, so it also counts after the character was deleted.
-CREATE OR REPLACE FUNCTION mu_plugins.tower_paid(actor uuid, tower_floor integer)
+-- The WCoin of a floor is paid once for each account and tower. The grant is the record, so it also counts after the character was deleted.
+CREATE OR REPLACE FUNCTION mu_plugins.tower_paid(actor uuid, tower_floor integer, in_party boolean)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
 SELECT EXISTS (SELECT FROM data."CashShopCoinGrant" g JOIN data."Character" c ON c."AccountId"=g."AccountId"
- WHERE c."Id"=actor AND g."Reference"='tower/'||g."AccountId"||'/'||tower_floor);
+ WHERE c."Id"=actor AND g."Reference"=CASE WHEN in_party THEN 'tower-party/' ELSE 'tower/' END||g."AccountId"||'/'||tower_floor);
 $$;
 
 -- Saves a clear with its reward in one transaction. Returns the paid WCoin and the waiting items, or no row when it is not the next floor.
-CREATE OR REPLACE FUNCTION mu_plugins.tower_clear_floor(actor uuid, cleared integer, coins integer, rewards jsonb)
+CREATE OR REPLACE FUNCTION mu_plugins.tower_clear_floor(actor uuid, cleared integer, coins integer, rewards jsonb, in_party boolean)
 RETURNS TABLE (paid integer, queued uuid[]) LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE award record; waiting uuid; item uuid; owner_id uuid; config_id uuid; definition uuid; pieces integer;
 BEGIN
  SELECT c."AccountId",k."GameConfigurationId" INTO STRICT owner_id,config_id
  FROM data."Character" c JOIN config."CharacterClass" k ON k."Id"=c."CharacterClassId" WHERE c."Id"=actor;
  PERFORM pg_advisory_xact_lock(hashtextextended(owner_id::text,82));
- IF cleared IS DISTINCT FROM mu_plugins.tower_best(actor)+1 THEN RETURN; END IF;
+ IF cleared IS DISTINCT FROM mu_plugins.tower_best(actor,in_party)+1 THEN RETURN; END IF;
  queued:='{}';
- paid:=CASE WHEN mu_plugins.tower_paid(actor,cleared) THEN 0 ELSE coins END;
- INSERT INTO mu_plugins.tower_clear (character_id,floor,wcoin,items) VALUES (actor,cleared,paid,rewards);
+ paid:=CASE WHEN mu_plugins.tower_paid(actor,cleared,in_party) THEN 0 ELSE coins END;
+ INSERT INTO mu_plugins.tower_clear (character_id,party,floor,wcoin,items) VALUES (actor,in_party,cleared,paid,rewards);
  IF paid>0 THEN
    INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
-   VALUES (gen_random_uuid(),owner_id,0,paid,now(),'Infinite tower, floor '||cleared,'tower/'||owner_id||'/'||cleared);
+   VALUES (gen_random_uuid(),owner_id,0,paid,now(),CASE WHEN in_party THEN 'Infinite tower (party), floor ' ELSE 'Infinite tower, floor ' END||cleared,
+     CASE WHEN in_party THEN 'tower-party/' ELSE 'tower/' END||owner_id||'/'||cleared);
  END IF;
  FOR award IN SELECT * FROM jsonb_to_recordset(rewards) r("group" smallint, "number" smallint, "level" smallint) LOOP
    SELECT "Id","Durability" INTO STRICT definition,pieces FROM config."ItemDefinition"
@@ -187,10 +234,10 @@ BEGIN
 END $$;
 
 -- The highest floor first; between equal floors the character which got there first. Same characters as the other boards.
-CREATE OR REPLACE FUNCTION mu_plugins.tower_leaderboard(actor uuid)
+CREATE OR REPLACE FUNCTION mu_plugins.tower_leaderboard(actor uuid, in_party boolean)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
 WITH best AS (
-    SELECT DISTINCT ON (character_id) character_id AS id, floor, cleared_at FROM mu_plugins.tower_clear ORDER BY character_id, floor DESC
+    SELECT DISTINCT ON (character_id) character_id AS id, floor, cleared_at FROM mu_plugins.tower_clear WHERE party=in_party ORDER BY character_id, floor DESC
 ), ranked AS (
     SELECT b.*, c."Name" AS name, k."Number" AS class_num, row_number() OVER (ORDER BY b.floor DESC, b.cleared_at, c."Name") AS position
     FROM best b
@@ -205,8 +252,20 @@ SELECT jsonb_build_object(
     'own', (SELECT jsonb_build_object('overall',position,'score',floor,'kills',0) FROM ranked WHERE id=actor)
 );
 $$;
-REVOKE ALL ON FUNCTION mu_plugins.tower_best(uuid), mu_plugins.tower_paid(uuid,integer), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb), mu_plugins.tower_leaderboard(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION mu_plugins.tower_best(uuid), mu_plugins.tower_paid(uuid,integer), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb), mu_plugins.tower_leaderboard(uuid) TO guild;
+
+-- The solo tower under the names of before 14 December 2026, for a game server which still runs the older plugin.
+CREATE OR REPLACE FUNCTION mu_plugins.tower_best(actor uuid)
+RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$ SELECT mu_plugins.tower_best(actor,false); $$;
+CREATE OR REPLACE FUNCTION mu_plugins.tower_paid(actor uuid, tower_floor integer)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$ SELECT mu_plugins.tower_paid(actor,tower_floor,false); $$;
+CREATE OR REPLACE FUNCTION mu_plugins.tower_clear_floor(actor uuid, cleared integer, coins integer, rewards jsonb)
+RETURNS TABLE (paid integer, queued uuid[]) LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog AS $$ SELECT * FROM mu_plugins.tower_clear_floor(actor,cleared,coins,rewards,false); $$;
+CREATE OR REPLACE FUNCTION mu_plugins.tower_leaderboard(actor uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$ SELECT mu_plugins.tower_leaderboard(actor,false); $$;
+REVOKE ALL ON FUNCTION mu_plugins.tower_best(uuid), mu_plugins.tower_paid(uuid,integer), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb), mu_plugins.tower_leaderboard(uuid),
+  mu_plugins.tower_best(uuid,boolean), mu_plugins.tower_paid(uuid,integer,boolean), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb,boolean), mu_plugins.tower_leaderboard(uuid,boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mu_plugins.tower_best(uuid), mu_plugins.tower_paid(uuid,integer), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb), mu_plugins.tower_leaderboard(uuid),
+  mu_plugins.tower_best(uuid,boolean), mu_plugins.tower_paid(uuid,integer,boolean), mu_plugins.tower_clear_floor(uuid,integer,integer,jsonb,boolean), mu_plugins.tower_leaderboard(uuid,boolean) TO guild;
 
 -- The rules on the stored plugin settings: 20 monsters, bosses at level 3 x floor. Prizes since 14 December 2026
 -- (owner): common floors 30% 25 WCoin, else Bless or Soul; up to floor 30 one jewel (70%); 31-60 one (65%) or a
@@ -226,7 +285,7 @@ changed AS (
 DO $$ BEGIN
     IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'mekka_portal') THEN
         GRANT USAGE ON SCHEMA mu_plugins TO mekka_portal;
-        GRANT EXECUTE ON FUNCTION mu_plugins.tower_leaderboard(uuid) TO mekka_portal;
+        GRANT EXECUTE ON FUNCTION mu_plugins.tower_leaderboard(uuid), mu_plugins.tower_leaderboard(uuid,boolean) TO mekka_portal;
     END IF;
 END $$;
 SELECT count(*) FROM changed_tower;
