@@ -301,7 +301,9 @@ public class GensActions
             return GensJoinResult.InParty;
         }
 
-        if (player.GuildStatus is { } guildStatus)
+        // A guild only binds its members to a gens when guilds require one; otherwise
+        // the guild members could never join a gens, because they already have a guild.
+        if (configuration.GuildRequiresGens && player.GuildStatus is { } guildStatus)
         {
             return guildStatus.Position == GuildPosition.GuildMaster
                 ? GensJoinResult.GuildMaster

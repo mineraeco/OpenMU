@@ -98,7 +98,7 @@ public class GensActionsTest
     [Test]
     public async Task JoinRequirementsAsync()
     {
-        var player = await CreatePlayerAsync(DuprianNpcNumber).ConfigureAwait(false);
+        var player = await CreatePlayerAsync(DuprianNpcNumber, new GensConfiguration { GuildRequiresGens = true }).ConfigureAwait(false);
         var view = Mock.Get(player.ViewPlugIns.GetPlugIn<IGensViewPlugIn>()!);
 
         player.Attributes![Stats.Level] = 49;
@@ -120,6 +120,24 @@ public class GensActionsTest
         await this._actions.JoinAsync(player, GensType.Duprian).ConfigureAwait(false);
         await this._actions.JoinAsync(player, GensType.Duprian).ConfigureAwait(false);
         view.Verify(v => v.ShowJoinResultAsync(GensJoinResult.AlreadyJoined, GensType.Duprian), Times.Once);
+    }
+
+    /// <summary>
+    /// Tests that guild members and guild masters can join a gens, when guilds don't require one.
+    /// </summary>
+    /// <param name="position">The position of the player in its guild.</param>
+    [TestCase(GuildPosition.NormalMember)]
+    [TestCase(GuildPosition.GuildMaster)]
+    public async Task GuildMemberJoinsWhenGuildsDontRequireGensAsync(GuildPosition position)
+    {
+        var player = await CreatePlayerAsync(DuprianNpcNumber, new GensConfiguration { GuildRequiresGens = false }).ConfigureAwait(false);
+        var view = Mock.Get(player.ViewPlugIns.GetPlugIn<IGensViewPlugIn>()!);
+        player.GuildStatus = new GuildMemberStatus(1, position);
+
+        await this._actions.JoinAsync(player, GensType.Duprian).ConfigureAwait(false);
+
+        view.Verify(v => v.ShowJoinResultAsync(GensJoinResult.Success, GensType.Duprian), Times.Once);
+        Assert.That(player.GensMember?.Gens, Is.EqualTo(GensType.Duprian));
     }
 
     /// <summary>
