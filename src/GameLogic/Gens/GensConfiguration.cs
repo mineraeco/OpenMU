@@ -101,6 +101,12 @@ public class GensConfiguration
     public TimeSpan AbuseResetTime { get; set; } = TimeSpan.FromMinutes(60);
 
     /// <summary>
+    /// Gets or sets how many monsters a gens member has to kill in the battle zone for one contribution point.
+    /// Zero turns the points for monster kills off.
+    /// </summary>
+    public int MonsterKillsPerContribution { get; set; } = 10;
+
+    /// <summary>
     /// Gets or sets the ranks and their requirements.
     /// </summary>
     public IList<GensRankDefinition> Ranks { get; set; } = new List<GensRankDefinition>

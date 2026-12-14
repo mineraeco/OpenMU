@@ -5,13 +5,17 @@
 namespace MUnique.OpenMU.Tests;
 
 using System.ComponentModel;
+using Moq;
 using MUnique.OpenMU.DataModel.Configuration;
 using MUnique.OpenMU.DataModel.Entities;
 using MUnique.OpenMU.GameLogic;
 using MUnique.OpenMU.GameLogic.Attributes;
 using MUnique.OpenMU.GameLogic.Gens;
+using MUnique.OpenMU.GameLogic.NPC;
 using MUnique.OpenMU.GameLogic.PlayerActions;
 using MUnique.OpenMU.GameLogic.PlugIns;
+using MonsterAttribute = MUnique.OpenMU.Persistence.BasicModel.MonsterAttribute;
+using MonsterDefinition = MUnique.OpenMU.Persistence.BasicModel.MonsterDefinition;
 
 /// <summary>
 /// Tests for the <see cref="GensBattleZonePlugIn"/> and the <see cref="GensRankingPlugIn"/>.
@@ -149,6 +153,37 @@ public class GensBattleZoneTest
     }
 
     /// <summary>
+    /// Tests that killing monsters in the battle zone gives one contribution point for each configured number of kills,
+    /// and that the change is reported to the <see cref="IGensContributionChangedPlugIn"/>.
+    /// </summary>
+    [Test]
+    public async Task MonsterKillsGiveContributionAsync()
+    {
+        var (killer, _) = await CreateEnemiesAsync().ConfigureAwait(false);
+        var configuration = GetConfiguration(killer);
+        configuration.MonsterKillsPerContribution = 3;
+        var reported = new Mock<IGensContributionChangedPlugIn>();
+        killer.GameContext.PlugInManager.RegisterPlugInAtPlugInPoint(reported.Object);
+        var monster = CreateMonster(killer);
+
+        for (var i = 0; i < 7; i++)
+        {
+            await this._plugIn.AttackableGotKilledAsync(monster, killer).ConfigureAwait(false);
+        }
+
+        Assert.That(killer.GensMember!.Contribution, Is.EqualTo(12));
+        reported.Verify(p => p.GensContributionChangedAsync(killer, GensType.Duprian, 1, true), Times.Exactly(2));
+
+        configuration.BattleZoneMapNumbers.Clear();
+        for (var i = 0; i < 3; i++)
+        {
+            await this._plugIn.AttackableGotKilledAsync(monster, killer).ConfigureAwait(false);
+        }
+
+        Assert.That(killer.GensMember.Contribution, Is.EqualTo(12), "Outside of the battle zone.");
+    }
+
+    /// <summary>
     /// Tests that the ranking orders the members of each gens by their contribution points,
     /// and updates the ranking position and rank of the online members.
     /// </summary>
@@ -172,6 +207,33 @@ public class GensBattleZoneTest
         Assert.That(duprian.GensMember.Rank, Is.EqualTo(2));
         Assert.That(vanert.GensMember.RankingPosition, Is.EqualTo(1), "Each gens has its own ranking.");
         Assert.That(vanert.GensMember.Rank, Is.EqualTo(13), "Below 10000 points, the rank depends on the points only.");
+    }
+
+    private static Monster CreateMonster(Player player)
+    {
+        var definition = new MonsterDefinition { ObjectKind = NpcObjectKind.Monster };
+        definition.Attributes.Add(new MonsterAttribute { AttributeDefinition = Stats.MaximumHealth, Value = 1000 });
+        var map = player.CurrentMap!;
+        var spawnArea = new MonsterSpawnArea
+        {
+            MonsterDefinition = definition,
+            GameMap = map.Definition,
+            X1 = 100,
+            Y1 = 100,
+            X2 = 100,
+            Y2 = 100,
+            Quantity = 1,
+        };
+        var monster = new Monster(
+            spawnArea,
+            definition,
+            map,
+            NullDropGenerator.Instance,
+            new Mock<INpcIntelligence>().Object,
+            player.GameContext.PlugInManager,
+            ((GameContext)player.GameContext).PathFinderPool);
+        monster.Initialize();
+        return monster;
     }
 
     private static GensConfiguration GetConfiguration(Player player)

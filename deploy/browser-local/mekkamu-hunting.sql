@@ -366,7 +366,7 @@ WITH updated AS (
 -- Sign of Lord (Rena +3) for the Castle Siege marks: 0.5% from every normal monster of level 30 or
 -- more. Bosses keep their own drops: golden monsters, Red Dragon, White Wizard, Kundun and his
 -- illusions, Erohim, Balgass, Dark Elf, Nightmare, Maya, Selupan, the Imperial Guardian bosses,
--- the Doppelganger butchers, Head Mounter and Ocelot, and the Imperial gates and statue.
+-- the Doppelganger butchers, Head Mounter and Ocelot, the Imperial gates and statue, and Medusa.
 CREATE TEMP TABLE hunt_sign ON COMMIT DROP AS
 SELECT c.id AS cfg, md5('mekka/sign-of-lord/' || c.id)::uuid AS bag, i."Id" AS item
 FROM hunt_config c JOIN config."ItemDefinition" i ON i."GameConfigurationId" = c.id AND (i."Group", i."Number") = (14,21);
@@ -391,7 +391,7 @@ JOIN config."MonsterDefinition" m ON m."GameConfigurationId" = s.cfg AND m."Obje
 JOIN config."MonsterAttribute" lvl ON lvl."MonsterDefinitionId" = m."Id"
  AND lvl."AttributeDefinitionId" = '560931ad-0901-4342-b7f4-fd2e2fcc0563' AND lvl."Value" >= 30
 WHERE m."Number" NOT IN (43,44,53,54,55,56,78,79,80,81,82,83,135,161,181,189,197,267,275,295,338,340,349,
- 361,362,363,364,459,504,505,506,507,508,509,510,511,517,520,524,525,526,527,528,529,530)
+ 361,362,363,364,459,504,505,506,507,508,509,510,511,517,520,524,525,526,527,528,529,530,561)
  AND NOT EXISTS (SELECT FROM config."DropItemGroup" g WHERE g."MonsterId" = m."Id" AND g."Chance" >= 1);
 
 WITH removed AS (

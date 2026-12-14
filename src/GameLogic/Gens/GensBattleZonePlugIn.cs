@@ -5,7 +5,9 @@
 namespace MUnique.OpenMU.GameLogic.Gens;
 
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading;
 using MUnique.OpenMU.GameLogic.NPC;
 using MUnique.OpenMU.GameLogic.PlugIns;
 using MUnique.OpenMU.PlugIns;
@@ -14,12 +16,19 @@ using MUnique.OpenMU.PlugIns;
 /// The rules of the gens battle zone:
 /// Only gens members can enter it, and the kills between the members of different gens in it
 /// change their contribution points, without making the killer an outlaw.
+/// Killing monsters in it gives a contribution point for each <see cref="GensConfiguration.MonsterKillsPerContribution"/> kills.
 /// </summary>
 [PlugIn]
 [Display(Name = nameof(PlugInResources.GensBattleZonePlugIn_Name), Description = nameof(PlugInResources.GensBattleZonePlugIn_Description), ResourceType = typeof(PlugInResources))]
 [Guid("A7C2E915-3B48-4F6D-8E21-6D9B0F4C5A83")]
 public class GensBattleZonePlugIn : IPlayerKillPenaltyExemptionPlugIn, IWarpGateEnteringPlugIn, IAttackableGotKilledPlugIn
 {
+    /// <summary>
+    /// The monster kills of each player in the battle zone which didn't give a contribution point yet.
+    /// They are lost when the player leaves the game.
+    /// </summary>
+    private readonly ConditionalWeakTable<Player, StrongBox<int>> _monsterKills = new();
+
     /// <inheritdoc />
     public void CheckExemption(Player attacker, Player defender, PlayerKillPenaltyExemptionArgs eventArgs)
     {
@@ -48,6 +57,12 @@ public class GensBattleZonePlugIn : IPlayerKillPenaltyExemptionPlugIn, IWarpGate
     /// <inheritdoc />
     public async ValueTask AttackableGotKilledAsync(IAttackable killed, IAttacker? killer)
     {
+        if (killed is Monster { SummonedBy: null } monster)
+        {
+            await this.CountMonsterKillAsync(monster, killer).ConfigureAwait(false);
+            return;
+        }
+
         if (killed is not Player victim
             || (killer as Player ?? (killer as Monster)?.SummonedBy) is not { } killerPlayer
             || killerPlayer == victim
@@ -80,8 +95,8 @@ public class GensBattleZonePlugIn : IPlayerKillPenaltyExemptionPlugIn, IWarpGate
             gain = 0;
         }
 
-        var gained = await ChangeContributionAsync(killerPlayer, gain, configuration).ConfigureAwait(false);
-        var lost = await ChangeContributionAsync(victim, -loss, configuration).ConfigureAwait(false);
+        var gained = await ChangeContributionAsync(killerPlayer, gain, configuration, false).ConfigureAwait(false);
+        var lost = await ChangeContributionAsync(victim, -loss, configuration, false).ConfigureAwait(false);
         if (gained != 0)
         {
             await killerPlayer.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.GensContributionGainedFormat), gained).ConfigureAwait(false);
@@ -140,8 +155,9 @@ public class GensBattleZonePlugIn : IPlayerKillPenaltyExemptionPlugIn, IWarpGate
     /// saves it and shows it. The rank which depends on the ranking position is updated with the next ranking.
     /// </summary>
     /// <returns>The actual change of the contribution points.</returns>
-    private static async ValueTask<int> ChangeContributionAsync(Player player, int change, GensConfiguration configuration)
+    private static async ValueTask<int> ChangeContributionAsync(Player player, int change, GensConfiguration configuration, bool byMonsterKill)
     {
+        var gens = player.GetGens();
         var actualChange = await player.RunPersistenceExclusiveAsync(async () =>
         {
             if (player.GensMember is not { Gens: not GensType.None } member)
@@ -157,6 +173,39 @@ public class GensBattleZonePlugIn : IPlayerKillPenaltyExemptionPlugIn, IWarpGate
         }).ConfigureAwait(false);
 
         await player.ShowChangedGensAsync().ConfigureAwait(false);
+        if (actualChange != 0
+            && gens != GensType.None
+            && player.GameContext.PlugInManager.GetPlugInPoint<IGensContributionChangedPlugIn>() is { } plugInPoint)
+        {
+            await plugInPoint.GensContributionChangedAsync(player, gens, actualChange, byMonsterKill).ConfigureAwait(false);
+        }
+
         return actualChange;
+    }
+
+    /// <summary>
+    /// Counts the kill of a monster in the battle zone by a gens member, and gives a contribution point
+    /// for each <see cref="GensConfiguration.MonsterKillsPerContribution"/> kills.
+    /// </summary>
+    private async ValueTask CountMonsterKillAsync(Monster monster, IAttacker? killer)
+    {
+        if ((killer as Player ?? (killer as Monster)?.SummonedBy) is not { } player
+            || player.GetGens() == GensType.None
+            || GensFeaturePlugIn.GetConfiguration(player.GameContext) is not { MonsterKillsPerContribution: > 0 } configuration
+            || monster.CurrentMap is not { } map
+            || map != player.CurrentMap
+            || !configuration.IsBattleZone(map.Definition.Number))
+        {
+            return;
+        }
+
+        var kills = this._monsterKills.GetOrCreateValue(player);
+        if (Interlocked.Increment(ref kills.Value) < configuration.MonsterKillsPerContribution)
+        {
+            return;
+        }
+
+        Interlocked.Add(ref kills.Value, -configuration.MonsterKillsPerContribution);
+        await ChangeContributionAsync(player, 1, configuration, true).ConfigureAwait(false);
     }
 }
