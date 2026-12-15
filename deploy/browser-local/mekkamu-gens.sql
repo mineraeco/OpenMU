@@ -201,6 +201,15 @@ REVOKE ALL ON FUNCTION mu_plugins.gens_war_add(uuid,smallint,integer), mu_plugin
 GRANT EXECUTE ON FUNCTION mu_plugins.gens_war_add(uuid,smallint,integer), mu_plugins.gens_war_winner(),
  mu_plugins.gens_war_board(uuid,integer) TO guild;
 
+-- The goals of the Spots monsters were lowered (owner, 14 December 2026, night): a saved achievement configuration
+-- with the old goals of the advanced tier (15000) goes back to its defaults, which the game saves when it starts.
+WITH changed AS (
+ UPDATE config."PlugInConfiguration" SET "CustomConfiguration"=NULL
+ WHERE "TypeId"='c4a7e2d9-1b3f-4e86-a5c0-7d2e9f4b1a63'
+   AND "CustomConfiguration" ~ '"Goals": \[\s*15000\s*,\s*50000'
+ RETURNING 1
+) INSERT INTO gens_changed SELECT * FROM changed;
+
 -- The guild master chooses the gens of the whole guild, and only guilds of the same gens form an alliance.
 WITH changed AS (
   UPDATE config."PlugInConfiguration"
