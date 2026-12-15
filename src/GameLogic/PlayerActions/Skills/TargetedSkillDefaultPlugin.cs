@@ -125,8 +125,7 @@ public class TargetedSkillDefaultPlugin : TargetedSkillPluginBase
         (bool Success, Skill Skill, IAttackable Target) appliedSkill = (false, skill, target);
         if (skill.SkillType == SkillType.SummonMonster)
         {
-            if (SummonSkillToMonsterMapping.TryGetValue(skill.Number, out var monsterNumber)
-                && player.GameContext.Configuration.Monsters.FirstOrDefault(m => m.Number == monsterNumber) is { } monsterDefinition)
+            if (this.GetSummonedMonsterDefinition(player, skill) is { } monsterDefinition)
             {
                 await player.CreateSummonedMonsterAsync(monsterDefinition).ConfigureAwait(false);
             }
@@ -137,6 +136,20 @@ public class TargetedSkillDefaultPlugin : TargetedSkillPluginBase
         }
 
         await player.ForEachWorldObserverAsync<IShowSkillAnimationPlugIn>(p => p.ShowSkillAnimationAsync(player, appliedSkill.Target, appliedSkill.Skill, appliedSkill.Success), true).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gets the definition of the monster which a summon skill summons.
+    /// It can be overridden by derived classes which summon another monster.
+    /// </summary>
+    /// <param name="player">The summoning player.</param>
+    /// <param name="skill">The summon skill.</param>
+    /// <returns>The definition of the summoned monster; <c>null</c>, if the skill summons none.</returns>
+    protected virtual MonsterDefinition? GetSummonedMonsterDefinition(Player player, Skill skill)
+    {
+        return SummonSkillToMonsterMapping.TryGetValue(skill.Number, out var monsterNumber)
+            ? player.GameContext.Configuration.Monsters.FirstOrDefault(m => m.Number == monsterNumber)
+            : null;
     }
 
     /// <summary>

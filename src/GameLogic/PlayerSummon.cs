@@ -1,4 +1,4 @@
-// <copyright file="PlayerSummon.cs" company="MUnique">
+﻿// <copyright file="PlayerSummon.cs" company="MUnique">
 // Licensed under the MIT License. See LICENSE file in the project root for full license information.
 // </copyright>
 
@@ -59,8 +59,10 @@ internal sealed class PlayerSummon
         };
         var intelligence = new SummonedMonsterIntelligence(this._player);
         var monster = new Monster(area, definition, gameMap, NullDropGenerator.Instance, intelligence, this._player.GameContext.PlugInManager, this._player.GameContext.PathFinderPool);
-        area.MaximumHealthOverride = (int)monster.Attributes[Stats.MaximumHealth];
-        area.MaximumHealthOverride += (int)(monster.Attributes[Stats.MaximumHealth] * this._player.Attributes?[Stats.SummonedMonsterHealthIncrease] ?? 0);
+        // Calculated in double: a summon with a huge health would overflow the int with the health increase.
+        var maximumHealth = (double)monster.Attributes[Stats.MaximumHealth];
+        maximumHealth += maximumHealth * (this._player.Attributes?[Stats.SummonedMonsterHealthIncrease] ?? 0);
+        area.MaximumHealthOverride = (int)Math.Min(maximumHealth, int.MaxValue);
 
         this.Current = (monster, intelligence);
         monster.Initialize();
