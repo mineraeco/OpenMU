@@ -1,6 +1,6 @@
 -- MekkaMU: the Goblin which the elf summons has 1 billion health (owner, 15 December 2026, for fun).
 -- It is its own monster (601), a copy of the Goblin (26) with that health: the Goblins of the maps and of the
--- events keep theirs. The MekkaMU summon goblin plugin summons 601; the client draws it black with red eyes.
+-- events keep theirs. The MekkaMU summon goblin plugin summons 601; the client draws it black.
 -- Apply to both a new and a running installation. Prints the number of changed configuration rows;
 -- the game server must restart when it is not 0. A second run changes nothing.
 BEGIN;
