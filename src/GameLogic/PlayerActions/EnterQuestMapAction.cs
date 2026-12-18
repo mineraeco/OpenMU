@@ -49,16 +49,8 @@ public abstract class EnterQuestMapAction
             return;
         }
 
-        var activeQuestNumber = player.GetQuestState(this._questGroup)?.ActiveQuest?.Number;
-        if (activeQuestNumber is null)
+        if (!this.CanEnter(player))
         {
-            player.Logger.LogWarning("No quest is active.");
-            return;
-        }
-
-        if (!this._questNumbers.Contains(activeQuestNumber.Value))
-        {
-            player.Logger.LogWarning($"Quest {activeQuestNumber} does not qualify to enter the map.");
             return;
         }
 
@@ -101,5 +93,28 @@ public abstract class EnterQuestMapAction
         {
             await partyPlayer.WarpToAsync(targetGate).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Determines whether the player qualifies to enter the target map.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    /// <returns><c>true</c>, if the player qualifies; otherwise, <c>false</c>.</returns>
+    protected virtual bool CanEnter(Player player)
+    {
+        var activeQuestNumber = player.GetQuestState(this._questGroup)?.ActiveQuest?.Number;
+        if (activeQuestNumber is null)
+        {
+            player.Logger.LogWarning("No quest is active.");
+            return false;
+        }
+
+        if (!this._questNumbers.Contains(activeQuestNumber.Value))
+        {
+            player.Logger.LogWarning($"Quest {activeQuestNumber} does not qualify to enter the map.");
+            return false;
+        }
+
+        return true;
     }
 }

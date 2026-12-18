@@ -28,4 +28,16 @@ public class EnterBarracksOfBalgassAction : EnterQuestMapAction
             IntoTheDarknessZoneQuestNumber)
     {
     }
+
+    /// <inheritdoc />
+    protected override bool CanEnter(Player player)
+    {
+        var questState = player.GetQuestState(LegacyQuestGroup);
+        if (questState?.LastFinishedQuest?.Number >= IntoTheDarknessZoneQuestNumber)
+        {
+            return true;
+        }
+
+        return base.CanEnter(player);
+    }
 }
