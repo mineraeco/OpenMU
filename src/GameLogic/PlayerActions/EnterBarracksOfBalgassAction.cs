@@ -4,6 +4,8 @@
 
 namespace MUnique.OpenMU.GameLogic.PlayerActions;
 
+using MUnique.OpenMU.GameLogic.PlayerActions.Quests;
+
 /// <summary>
 /// Action to enter the barracks of balgass through an npc.
 /// </summary>
