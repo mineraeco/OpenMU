@@ -58,7 +58,7 @@ public class MoveItemAction
             return;
         }
 
-        if (fromStorage != toStorage && GetRuleBlockingMove(item, toStorage) is { } blockedMessage)
+        if (fromStorage != toStorage && GetRuleBlockingMove(item, toStorage, player.GameContext.Configuration) is { } blockedMessage)
         {
             player.Logger.LogWarning(
                 "Player {0} tried to move {1} into the {2}, which its item definition doesn't allow. The client item data may differ from the server.",
@@ -135,7 +135,7 @@ public class MoveItemAction
     /// A time-limited item, valid or expired, stays in the inventory of its owner: its remaining time must not
     /// pass to another player, and it's no crafting ingredient (some crafting rates depend on the item price).
     /// </remarks>
-    private static string? GetRuleBlockingMove(Item item, Storages toStorage)
+    private static string? GetRuleBlockingMove(Item item, Storages toStorage, GameConfiguration configuration)
     {
         var definition = item.Definition;
         if (definition is null)
@@ -156,8 +156,8 @@ public class MoveItemAction
 
         return toStorage switch
         {
-            Storages.Trade when !definition.IsTradable => nameof(PlayerMessage.ItemCannotBeTraded),
-            Storages.Vault when !definition.IsStorable => nameof(PlayerMessage.ItemCannotBeStored),
+            Storages.Trade when !item.IsTradable(configuration) => nameof(PlayerMessage.ItemCannotBeTraded),
+            Storages.Vault when !item.IsStorable(configuration) => nameof(PlayerMessage.ItemCannotBeStored),
             Storages.PersonalStore when !definition.IsPersonalStoreSellable => nameof(PlayerMessage.ItemCannotBeSoldInPersonalStore),
             _ => null,
         };

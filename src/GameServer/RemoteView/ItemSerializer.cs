@@ -49,6 +49,16 @@ public class ItemSerializer : IItemSerializer
     private const byte AncientDiscriminatorMask = 0b0011;
     private const byte AncientMask = AncientBonusLevelMask | AncientDiscriminatorMask;
 
+    /// <summary>
+    /// The high nibble of the ancient byte, which holds the socket bonus of a socket item with a harmony option.
+    /// </summary>
+    private const byte SocketBonusNibbleMask = 0xF0;
+
+    /// <summary>
+    /// The first socket bonus which doesn't fit into the nibble, with the offset of one.
+    /// </summary>
+    private const byte SocketBonusNibbleNone = 0x0F;
+
     /// <inheritdoc/>
     public int NeededSpace => 12;
 
@@ -130,7 +140,23 @@ public class ItemSerializer : IItemSerializer
             }
         }
 
-        target[6] = (byte)(GetHarmonyByte(item) | GetSocketBonusByte(item));
+        var harmonyByte = GetHarmonyByte(item);
+        if (harmonyByte != 0 && item.SocketCount > 0)
+        {
+            // A socket item with a harmony option (MekkaMU): byte 6 carries the harmony, the socket bonus moves
+            // to the free high nibble of the ancient byte, increased by one, so 0 still means none.
+            target[6] = harmonyByte;
+            var socketBonusByte = GetSocketBonusByte(item);
+            if (socketBonusByte < SocketBonusNibbleNone)
+            {
+                target[4] |= (byte)((socketBonusByte + 1) << 4);
+            }
+        }
+        else
+        {
+            target[6] = (byte)(harmonyByte | GetSocketBonusByte(item));
+        }
+
         SetSocketBytes(target.Slice(7, MaximumSockets), item);
 
         return this.NeededSpace;
@@ -177,6 +203,11 @@ public class ItemSerializer : IItemSerializer
         if (item.Definition.MaximumSockets == 0)
         {
             AddHarmonyOption(source[6], persistenceContext, item);
+        }
+        else if ((source[4] & SocketBonusNibbleMask) != 0)
+        {
+            AddHarmonyOption(source[6], persistenceContext, item);
+            ReadSocketBonus((byte)(((source[4] & SocketBonusNibbleMask) >> 4) - 1), persistenceContext, item);
         }
         else
         {

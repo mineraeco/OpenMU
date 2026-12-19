@@ -35,6 +35,7 @@ public class CashShopActions
         InvalidPriceOption,
         WrongCoinType,
         StorageFull,
+        InventoryFull,
         RefusedByPlugIn,
         SaveFailed,
     }
@@ -111,6 +112,7 @@ public class CashShopActions
             PurchaseResult.InvalidPriceOption => CashShopBuyResult.InvalidPriceOption,
             PurchaseResult.WrongCoinType => CashShopBuyResult.WrongCoinType,
             PurchaseResult.StorageFull => CashShopBuyResult.StorageFull,
+            PurchaseResult.InventoryFull => CashShopBuyResult.InventoryFull,
             PurchaseResult.RefusedByPlugIn => CashShopBuyResult.RefusedByPlugIn,
             _ => CashShopBuyResult.SaveFailed,
         };
@@ -301,7 +303,9 @@ public class CashShopActions
         IReadOnlyCollection<CashShopProduct> boughtProducts = [];
         var paidPrice = 0;
         var immediate = new List<(CashShopProduct Product, IImmediateCashShopDelivery Delivery)>();
+        var direct = new List<(CashShopProduct Product, InventoryProductDelivery Delivery)>();
         var stored = new List<CashShopProduct>();
+        var deliverDirectly = initializeGift is null && CashShopFeaturePlugIn.GetSettings(player.GameContext) is { DeliverPurchasesDirectly: true };
         var result = await player.RunPersistenceExclusiveAsync(async () =>
         {
             var package = configuration.Packages.FirstOrDefault(p => p.PackageSequence == packageSequence);
@@ -336,6 +340,10 @@ public class CashShopActions
                 if (strategy is IImmediateCashShopDelivery delivery)
                 {
                     immediate.Add((product, delivery));
+                }
+                else if (deliverDirectly && strategy is InventoryProductDelivery inventoryDelivery)
+                {
+                    direct.Add((product, inventoryDelivery));
                 }
                 else
                 {
@@ -394,6 +402,21 @@ public class CashShopActions
                 }
             }
 
+            for (var index = 0; index < direct.Count; index++)
+            {
+                var (product, delivery) = direct[index];
+                if (await delivery.DeliverAsync(player, product).ConfigureAwait(false) != CashShopUseResult.Success)
+                {
+                    await RevertDirectDeliveriesAsync(player, direct.Take(index)).ConfigureAwait(false);
+                    foreach (var entry in immediate)
+                    {
+                        entry.Delivery.RevertDelivery(player);
+                    }
+
+                    return PurchaseResult.InventoryFull;
+                }
+            }
+
             account.SetCashShopCoins(package.CoinType, coins - price);
             var storageItems = new List<CashShopStorageItem>(stored.Count);
             foreach (var product in stored)
@@ -420,6 +443,7 @@ public class CashShopActions
                 entry.Delivery.RevertDelivery(player);
             }
 
+            await RevertDirectDeliveriesAsync(player, direct).ConfigureAwait(false);
             account.SetCashShopCoins(package.CoinType, coins);
             foreach (var storageItem in storageItems)
             {
@@ -439,6 +463,14 @@ public class CashShopActions
             await ShowExpansionsAsync(player).ConfigureAwait(false);
         }
 
+        if (result == PurchaseResult.Success)
+        {
+            foreach (var (product, delivery) in direct)
+            {
+                await delivery.DeliveredAsync(player, product).ConfigureAwait(false);
+            }
+        }
+
         if (boughtPackage is not null
             && player.GameContext.PlugInManager.GetPlugInPoint<ICashShopPackageBoughtPlugIn>() is { } boughtPlugIns)
         {
@@ -446,6 +478,14 @@ public class CashShopActions
         }
 
         return result;
+    }
+
+    private static async ValueTask RevertDirectDeliveriesAsync(Player player, IEnumerable<(CashShopProduct Product, InventoryProductDelivery Delivery)> deliveries)
+    {
+        foreach (var (_, delivery) in deliveries)
+        {
+            await delivery.RevertAsync(player).ConfigureAwait(false);
+        }
     }
 
     private static ValueTask ShowExpansionsAsync(Player player) =>

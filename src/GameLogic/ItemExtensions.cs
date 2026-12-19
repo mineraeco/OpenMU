@@ -42,6 +42,30 @@ public static class ItemExtensions
     };
 
     /// <summary>
+    /// Determines whether the item can be given to another player in a trade. The Sign of Lord of the castle siege
+    /// configuration can, although it shares its item definition with items which can't (e.g. the Rena), like the
+    /// original client allows it (<c>IsTradeBan</c>).
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <param name="configuration">The game configuration.</param>
+    /// <returns><c>true</c>, if the item can be traded; otherwise, <c>false</c>.</returns>
+    public static bool IsTradable(this Item item, GameConfiguration configuration)
+    {
+        return item.Definition is { IsTradable: true } || item.IsSignOfLord(configuration);
+    }
+
+    /// <summary>
+    /// Determines whether the item can be put into the vault, see <see cref="IsTradable"/> for the Sign of Lord.
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <param name="configuration">The game configuration.</param>
+    /// <returns><c>true</c>, if the item can be stored; otherwise, <c>false</c>.</returns>
+    public static bool IsStorable(this Item item, GameConfiguration configuration)
+    {
+        return item.Definition is { IsStorable: true } || item.IsSignOfLord(configuration);
+    }
+
+    /// <summary>
     /// Gets the maximum durability of the item.
     /// </summary>
     /// <param name="item">The item.</param>
@@ -629,6 +653,13 @@ public static class ItemExtensions
     /// <see cref="int"/>.
     /// </summary>
     private static int LimitToInt(Int128 value) => (int)Int128.Clamp(value, int.MinValue, int.MaxValue);
+
+    private static bool IsSignOfLord(this Item item, GameConfiguration configuration)
+    {
+        return configuration.CastleSiegeConfiguration is { SignOfLordItemDefinition: { } signOfLord } castleSiege
+               && item.Definition == signOfLord
+               && item.Level == castleSiege.SignOfLordItemLevel;
+    }
 
     private sealed class TemporaryItemAppearance : ItemAppearance
     {

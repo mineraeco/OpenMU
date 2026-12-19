@@ -45,6 +45,11 @@ public enum CashShopBuyResult
     StorageFull,
 
     /// <summary>
+    /// The inventory of the buying character doesn't have space for the products, which are delivered directly.
+    /// </summary>
+    InventoryFull,
+
+    /// <summary>
     /// A <see cref="PlugIns.ICashShopPackageBuyingPlugIn"/> refused the purchase.
     /// </summary>
     RefusedByPlugIn,

@@ -42,13 +42,7 @@ internal sealed class InventoryProductDelivery : ICashShopProductDeliveryPlugIn
             if (!await inventory.AddItemAsync(item).ConfigureAwait(false))
             {
                 await player.PersistenceContext.DeleteAsync(item).ConfigureAwait(false);
-                foreach (var addedItem in this._addedItems)
-                {
-                    await inventory.RemoveItemAsync(addedItem).ConfigureAwait(false);
-                    await player.PersistenceContext.DeleteAsync(addedItem).ConfigureAwait(false);
-                }
-
-                this._addedItems.Clear();
+                await this.RevertAsync(player).ConfigureAwait(false);
                 return CashShopUseResult.InventoryFull;
             }
 
@@ -56,6 +50,25 @@ internal sealed class InventoryProductDelivery : ICashShopProductDeliveryPlugIn
         }
 
         return CashShopUseResult.Success;
+    }
+
+    /// <summary>
+    /// Takes the delivered items out of the inventory again, before they were shown, when the purchase
+    /// which delivered them directly is not committed.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    public async ValueTask RevertAsync(Player player)
+    {
+        if (player.Inventory is { } inventory)
+        {
+            foreach (var addedItem in this._addedItems)
+            {
+                await inventory.RemoveItemAsync(addedItem).ConfigureAwait(false);
+                await player.PersistenceContext.DeleteAsync(addedItem).ConfigureAwait(false);
+            }
+        }
+
+        this._addedItems.Clear();
     }
 
     /// <inheritdoc />

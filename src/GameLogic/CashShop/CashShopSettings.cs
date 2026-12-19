@@ -28,4 +28,11 @@ public class CashShopSettings
     /// 0 means unlimited.
     /// </summary>
     public int MaximumStorageItems { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the items a player buys for himself go straight into the inventory
+    /// of the buying character, instead of the cash shop storage. A purchase whose items don't fit is refused.
+    /// Gifts and products with their own delivery (e.g. character cards) still go to the storage.
+    /// </summary>
+    public bool DeliverPurchasesDirectly { get; set; }
 }

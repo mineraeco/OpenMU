@@ -70,6 +70,7 @@ public class CashShopViewPlugIn : ICashShopViewPlugIn
             CashShopBuyResult.InvalidPriceOption => CashShopItemBuyResult.CashShopBuyResult.CannotBeBought,
             CashShopBuyResult.WrongCoinType => CashShopItemBuyResult.CashShopBuyResult.WrongCoinType,
             CashShopBuyResult.StorageFull => CashShopItemBuyResult.CashShopBuyResult.StorageFull,
+            CashShopBuyResult.InventoryFull => CashShopItemBuyResult.CashShopBuyResult.StorageFull,
             CashShopBuyResult.RefusedByPlugIn => CashShopItemBuyResult.CashShopBuyResult.CannotBeBought,
             _ => CashShopItemBuyResult.CashShopBuyResult.DatabaseError,
         };

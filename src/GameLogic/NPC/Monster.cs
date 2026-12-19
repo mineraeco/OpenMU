@@ -318,6 +318,10 @@ public sealed class Monster : AttackableNpcBase, IAttackable, IAttacker, ISuppor
         }
     }
 
+    /// <inheritdoc/>
+    /// <remarks>A summoned monster can't be hurt by its own summoner, e.g. by a click on it or a direct skill.</remarks>
+    protected override bool CanBeAttackedBy(IAttacker attacker) => this.SummonedBy is null || !ReferenceEquals(attacker, this.SummonedBy);
+
     /// <inheritdoc />
     protected override void RegisterHit(IAttacker attacker)
     {
