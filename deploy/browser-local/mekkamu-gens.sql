@@ -222,6 +222,20 @@ WITH changed AS (
   RETURNING 1
 ) INSERT INTO gens_changed SELECT * FROM changed;
 
+-- Party (owner, 18 December 2026): parties are allowed in Vulcanus, but only with members of the same gens; outside
+-- Vulcanus, members of different gens form a party. The same gens in Vulcanus is BattleZonePartyRequiresSameGens,
+-- which is true by default, so only the two other settings are saved.
+WITH changed AS (
+  UPDATE config."PlugInConfiguration"
+     SET "CustomConfiguration" = regexp_replace(regexp_replace(
+           "CustomConfiguration",
+           '"AllowPartyInBattleZone":\s*false', '"AllowPartyInBattleZone": true'),
+           '"AllowPartyWithOtherGens":\s*false', '"AllowPartyWithOtherGens": true')
+   WHERE "TypeId" = '3c2b9d57-6e1a-4f84-9b0d-7a5e2c8f1d46'
+     AND "CustomConfiguration" ~ '"(AllowPartyInBattleZone|AllowPartyWithOtherGens)":\s*false'
+  RETURNING 1
+) INSERT INTO gens_changed SELECT * FROM changed;
+
 -- More monsters in the Vulcanus spots (owner, 16 December 2026): each spot gets 3 more of every monster the owner
 -- counted there, elites included. Each row is its own 5-by-5 spawn area of 3 next to the native spawns, which stay
 -- as they are. Monsters: 480/481 Zombie Fighter (normal/elite), 482/483 Resurrected Gladiator, 484/485 Ash

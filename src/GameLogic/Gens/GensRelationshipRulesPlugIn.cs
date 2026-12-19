@@ -14,8 +14,9 @@ using MUnique.OpenMU.PlugIns;
 /// <summary>
 /// The rules of the gens for parties, guilds and alliances:
 /// <list type="bullet">
-///   <item>Members of different gens can't form a party, and no party can be formed in the battle zone.</item>
-///   <item>A player leaves its party, when it enters the battle zone.</item>
+///   <item>Members of different gens can't form a party, and no party can be formed in the battle zone.
+///   Both are configurable; the battle zone can also require the same gens only there.</item>
+///   <item>A player leaves its party, when it enters the battle zone, or when its party has a member of another gens there.</item>
 ///   <item>A guild can only be created by a gens member, and only joined by members of the gens of the guild master.</item>
 ///   <item>An alliance can only be formed by the masters of guilds of the same gens.</item>
 /// </list>
@@ -33,16 +34,18 @@ public class GensRelationshipRulesPlugIn : IPartyRequestingPlugIn, IGuildJoinReq
             return;
         }
 
-        if (!configuration.AllowPartyInBattleZone
-            && (IsInBattleZone(requester, configuration) || IsInBattleZone(target, configuration)))
+        var inBattleZone = IsInBattleZone(requester, configuration) || IsInBattleZone(target, configuration);
+        if (!configuration.AllowPartyInBattleZone && inBattleZone)
         {
             eventArgs.Cancel = true;
             await ShowToBothAsync(requester, target, nameof(PlayerMessage.GensNoPartyInBattleZone)).ConfigureAwait(false);
             return;
         }
 
-        if (!configuration.AllowPartyWithOtherGens
-            && await HasMemberOfOtherGensAsync(requester, target).ConfigureAwait(false))
+        // In the battle zone, a member without gens doesn't fit to a gens either, because only gens members fight there.
+        var battleZoneRule = inBattleZone && configuration.BattleZonePartyRequiresSameGens;
+        if ((battleZoneRule || !configuration.AllowPartyWithOtherGens)
+            && await HasMemberOfOtherGensAsync(requester, target, battleZoneRule).ConfigureAwait(false))
         {
             eventArgs.Cancel = true;
             await ShowToBothAsync(requester, target, nameof(PlayerMessage.GensNoPartyWithOtherGens)).ConfigureAwait(false);
@@ -115,25 +118,59 @@ public class GensRelationshipRulesPlugIn : IPartyRequestingPlugIn, IGuildJoinReq
     public async ValueTask ObjectAddedToMapAsync(GameMap map, ILocateable addedObject)
     {
         if (addedObject is not Player { Party: { } party } player
-            || GensFeaturePlugIn.GetConfiguration(player.GameContext) is not { AllowPartyInBattleZone: false } configuration
+            || GensFeaturePlugIn.GetConfiguration(player.GameContext) is not { } configuration
             || !configuration.IsBattleZone(map.Definition.Number))
         {
             return;
         }
 
-        await party.KickMySelfAsync(player).ConfigureAwait(false);
-        await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.GensPartyLeftInBattleZone)).ConfigureAwait(false);
+        if (!configuration.AllowPartyInBattleZone)
+        {
+            await party.KickMySelfAsync(player).ConfigureAwait(false);
+            await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.GensPartyLeftInBattleZone)).ConfigureAwait(false);
+            return;
+        }
+
+        if (configuration.BattleZonePartyRequiresSameGens
+            && await HasPartyMemberOfOtherGensAsync(player, party).ConfigureAwait(false))
+        {
+            await party.KickMySelfAsync(player).ConfigureAwait(false);
+            await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.GensNoPartyWithOtherGens)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Determines whether the party of the player has a member of another gens than the player.
+    /// </summary>
+    private static async ValueTask<bool> HasPartyMemberOfOtherGensAsync(Player player, Party party)
+    {
+        var playerGens = (await player.GetGensMemberAsync().ConfigureAwait(false))?.Gens ?? GensType.None;
+        foreach (var member in party.PartyList.OfType<Player>())
+        {
+            if (Equals(member, player))
+            {
+                continue;
+            }
+
+            var memberGens = (await member.GetGensMemberAsync().ConfigureAwait(false))?.Gens ?? GensType.None;
+            if (memberGens != playerGens)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
     /// Determines whether the party of the requester (or the requester itself, when it has no party yet) has a member
-    /// of another gens than the target. Members without gens are allowed with any gens, so all members are checked,
-    /// not only the party master.
+    /// of another gens than the target. Unless <paramref name="strict"/>, members without gens are allowed with any gens,
+    /// so all members are checked, not only the party master.
     /// </summary>
-    private static async ValueTask<bool> HasMemberOfOtherGensAsync(Player requester, Player target)
+    private static async ValueTask<bool> HasMemberOfOtherGensAsync(Player requester, Player target, bool strict)
     {
         var targetGens = (await target.GetGensMemberAsync().ConfigureAwait(false))?.Gens ?? GensType.None;
-        if (targetGens == GensType.None)
+        if (targetGens == GensType.None && !strict)
         {
             return false;
         }
@@ -142,7 +179,7 @@ public class GensRelationshipRulesPlugIn : IPartyRequestingPlugIn, IGuildJoinReq
         foreach (var member in members)
         {
             var memberGens = (await member.GetGensMemberAsync().ConfigureAwait(false))?.Gens ?? GensType.None;
-            if (memberGens != GensType.None && memberGens != targetGens)
+            if ((strict || memberGens != GensType.None) && memberGens != targetGens)
             {
                 return true;
             }

@@ -169,6 +169,13 @@ public class GensConfiguration
     public bool AllowPartyInBattleZone { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether a party in the battle zone needs members of the same gens,
+    /// also when <see cref="AllowPartyWithOtherGens"/> allows parties of different gens elsewhere.
+    /// A player which enters the battle zone with a member of another gens in its party leaves the party.
+    /// </summary>
+    public bool BattleZonePartyRequiresSameGens { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value indicating whether a character has to be a member of a gens to create a guild,
     /// and to be a member of the gens of the guild master to join a guild.
     /// </summary>
