@@ -3,6 +3,7 @@
 -- Apply to both a new and a running installation; running it again changes nothing. Prints the number of changed
 -- configuration rows; the game server must restart when it is not 0.
 BEGIN;
+CREATE TEMP TABLE casino_changed (n int) ON COMMIT DROP;
 CREATE TABLE IF NOT EXISTS mu_plugins.casino_spin (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  character_id uuid NOT NULL REFERENCES data."Character"("Id") ON DELETE CASCADE,
@@ -31,8 +32,17 @@ END $$;
 REVOKE ALL ON FUNCTION mu_plugins.casino_spin(uuid,integer,integer,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION mu_plugins.casino_spin(uuid,integer,integer,text) TO guild;
 
+-- 20 December 2026 (owner): 5 WCoin instead of the weak Excellent items, and batches of spins. The game writes the
+-- new rules when the stored ones are cleared; stored rules without the endgame luck are an older table.
+WITH reset AS (
+ UPDATE config."PlugInConfiguration" SET "CustomConfiguration"=NULL
+ WHERE "TypeId"='3f8c2a71-9d4e-4b1a-8e65-0c7d2b9a4f13' AND "CustomConfiguration" IS NOT NULL AND "CustomConfiguration" NOT LIKE '%EndgameLuckPercent%'
+ RETURNING 1)
+INSERT INTO casino_changed SELECT * FROM reset;
+
 -- Moss talks through the casino plugin: the server only asks the talk plugins for an NPC without a window.
 WITH changed AS (
  UPDATE config."MonsterDefinition" SET "NpcWindow"=0 WHERE "Number"=492 AND "NpcWindow"<>0 RETURNING 1)
-SELECT count(*) FROM changed;
+INSERT INTO casino_changed SELECT * FROM changed;
+SELECT count(*) FROM casino_changed;
 COMMIT;
