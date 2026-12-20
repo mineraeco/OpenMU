@@ -4,6 +4,8 @@
 
 namespace MUnique.OpenMU.GameLogic.PlayerActions;
 
+using MUnique.OpenMU.GameLogic.PlayerActions.Quests;
+
 /// <summary>
 /// Action to enter the barracks of balgass through an npc.
 /// </summary>
@@ -25,5 +27,17 @@ public class EnterBalgassRefugeeAction : EnterQuestMapAction
             LegacyQuestGroup,
             IntoTheDarknessZoneQuestNumber)
     {
+    }
+
+    /// <inheritdoc />
+    protected override bool CanEnter(Player player)
+    {
+        // MekkaMU (owner, 20 December 2026): who finished the quest of the Refuge enters again, alone too.
+        if (player.GetQuestState(LegacyQuestGroup)?.LastFinishedQuest?.Number >= IntoTheDarknessZoneQuestNumber)
+        {
+            return true;
+        }
+
+        return base.CanEnter(player);
     }
 }

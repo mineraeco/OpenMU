@@ -35,7 +35,8 @@ public class EnterBarracksOfBalgassAction : EnterQuestMapAction
     protected override bool CanEnter(Player player)
     {
         var questState = player.GetQuestState(LegacyQuestGroup);
-        if (questState?.LastFinishedQuest?.Number >= IntoTheDarknessZoneQuestNumber)
+        // MekkaMU (owner, 20 December 2026): who finished the Barracks quest enters again, alone too.
+        if (questState?.LastFinishedQuest?.Number >= InfiltrationOfBarracksOfBalgassQuestNumber)
         {
             return true;
         }
