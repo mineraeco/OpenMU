@@ -122,5 +122,17 @@ WITH changed AS (
  WHERE (spawn."X1",spawn."Y1",spawn."X2",spawn."Y2",spawn."Direction") IS DISTINCT FROM (excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
  RETURNING 1
 ) INSERT INTO bicho_changed SELECT * FROM changed;
+-- Two Crossbow Guards, the ones standing at the Devil Square's entrance in Devias, keep the Bicheiro's table (owner).
+WITH changed AS (
+ INSERT INTO config."MonsterSpawnArea" AS spawn ("Id","GameMapId","MonsterDefinitionId","X1","Y1","X2","Y2","Direction","Quantity","SpawnTrigger","WaveNumber")
+ SELECT md5('mekkamu/bicho/guard/'||g.n||'/'||c.id)::uuid, town."Id", guard."Id", 121, g.y, 121, g.y, 3, 1, 0, 0
+ FROM bicho_config c
+ CROSS JOIN (VALUES (1, 131), (2, 127)) AS g(n, y)
+ JOIN config."GameMapDefinition" town ON town."GameConfigurationId"=c.id AND town."Number"=0 AND town."Discriminator"=0
+ JOIN config."MonsterDefinition" guard ON guard."GameConfigurationId"=c.id AND guard."Number"=247
+ ON CONFLICT ("Id") DO UPDATE SET ("X1","Y1","X2","Y2","Direction")=(excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
+ WHERE (spawn."X1",spawn."Y1",spawn."X2",spawn."Y2",spawn."Direction") IS DISTINCT FROM (excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
+ RETURNING 1
+) INSERT INTO bicho_changed SELECT * FROM changed;
 SELECT count(*) FROM bicho_changed;
 COMMIT;
