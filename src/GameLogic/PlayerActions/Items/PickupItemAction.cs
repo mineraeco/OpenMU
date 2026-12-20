@@ -23,13 +23,14 @@ public class PickupItemAction
     internal const int MaximumPickupDistance = 3;
 
     /// <summary>
-    /// The distance at which a player with the Pet Panda picks up zen (MekkaMU, owner, 20 December 2026): the panda fetches it.
+    /// The distance at which a player with a pet which fetches zen (Rudolf, Panda, Unicorn, Skeleton) picks up zen
+    /// (MekkaMU, owner, 20 December 2026): the pet brings it.
     /// </summary>
-    internal const int PandaZenPickupDistance = 6;
+    internal const int PetZenPickupDistance = 6;
 
     private const byte PetGroup = 13;
 
-    private const short PetPandaNumber = 80;
+    private static readonly short[] ZenCollectorPets = [67, 80, 106, 123];
 
     private static readonly TimeSpan RefusalLogInterval = TimeSpan.FromSeconds(10);
 
@@ -174,7 +175,7 @@ public class PickupItemAction
             return false;
         }
 
-        var maximum = droppedLocateable is DroppedMoney && HasPetPanda(player) ? PandaZenPickupDistance : MaximumPickupDistance;
+        var maximum = droppedLocateable is DroppedMoney && HasZenCollectorPet(player) ? PetZenPickupDistance : MaximumPickupDistance;
         var dist = (int)player.GetDistanceTo(droppedLocateable);
         if (dist > maximum)
         {
@@ -202,8 +203,8 @@ public class PickupItemAction
             reason);
     }
 
-    private static bool HasPetPanda(Player player)
-        => player.Inventory?.GetItem(InventoryConstants.PetSlot) is { Definition: { Group: PetGroup, Number: PetPandaNumber }, Durability: > 0 };
+    private static bool HasZenCollectorPet(Player player)
+        => player.Inventory?.GetItem(InventoryConstants.PetSlot) is { Definition: { Group: PetGroup } pet, Durability: > 0 } && ZenCollectorPets.Contains(pet.Number);
 
     private static string GetDistanceOrDeathReason(Player player)
     {

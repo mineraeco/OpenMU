@@ -136,8 +136,17 @@ public static class MagicEffectPowerUpExtensions
             if (masterSkillDefinition.TargetAttribute == powerUpDef.TargetAttribute
                 && masterSkillDefinition.Aggregation == powerUp.AggregateType)
             {
-                var additionalValue = new SimpleElement(masterSkillEntry.CalculateValue(), masterSkillDefinition.Aggregation);
-                powerUp = new CombinedElement(powerUp, additionalValue);
+                if (powerUpDef.TargetAttribute == Stats.SwellLifeHealthIncrease || powerUpDef.TargetAttribute == Stats.SwellLifeManaIncrease)
+                {
+                    // MekkaMU (owner, 20 December 2026): the Swell Life strengthener and proficiency raise the buff's
+                    // effect by their share, as their description says, instead of adding a few points to it.
+                    powerUp = new ScaledElement(powerUp, masterSkillEntry.CalculateValue());
+                }
+                else
+                {
+                    var additionalValue = new SimpleElement(masterSkillEntry.CalculateValue(), masterSkillDefinition.Aggregation);
+                    powerUp = new CombinedElement(powerUp, additionalValue);
+                }
             }
 
             return powerUp;

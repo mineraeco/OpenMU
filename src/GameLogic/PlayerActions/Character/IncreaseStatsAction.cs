@@ -41,14 +41,16 @@ public class IncreaseStatsAction
         var attributeDef = selectedCharacter.CharacterClass?.GetStatAttribute(targetAttribute);
         if (attributeDef is { IncreasableByPlayer: true })
         {
+            var reachedMaximum = false;
             if (attributeDef.Attribute?.MaximumValue is { } maximumValue
                 && player.Attributes![attributeDef.Attribute] is { } current
-                && current + amount > maximumValue)
+                && current + amount >= maximumValue)
             {
-                amount = (ushort)(maximumValue - current);
+                amount = (ushort)Math.Max(0, maximumValue - current);
+                reachedMaximum = true;
                 if (amount == 0)
                 {
-                    await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.MaximumAttributeValueReachedFormat), attributeDef.Attribute?.MaximumValue, new LocalizedString(attributeDef.Attribute?.Designation).GetTranslation(player.Culture)).ConfigureAwait(false);
+                    await ShowMaximumReachedAsync(player, attributeDef.Attribute).ConfigureAwait(false);
                     return;
                 }
             }
@@ -57,10 +59,18 @@ public class IncreaseStatsAction
             selectedCharacter.LevelUpPoints -= Math.Min(selectedCharacter.LevelUpPoints, amount);
 
             await player.InvokeViewPlugInAsync<IStatIncreaseResultPlugIn>(p => p.StatIncreaseResultAsync(targetAttribute, amount)).ConfigureAwait(false);
+            if (reachedMaximum && attributeDef.Attribute is { } reached)
+            {
+                // The points stop at the maximum; the player is told when the stat gets there, not only on the next try.
+                await ShowMaximumReachedAsync(player, reached).ConfigureAwait(false);
+            }
         }
         else
         {
             await player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.AttributeNotAvailable)).ConfigureAwait(false);
         }
     }
+
+    private static ValueTask ShowMaximumReachedAsync(Player player, AttributeDefinition attribute)
+        => player.ShowLocalizedBlueMessageAsync(nameof(PlayerMessage.MaximumAttributeValueReachedFormat), attribute.MaximumValue, new LocalizedString(attribute.Designation).GetTranslation(player.Culture));
 }
