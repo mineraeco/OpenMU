@@ -22,6 +22,15 @@ public class PickupItemAction
     /// </summary>
     internal const int MaximumPickupDistance = 3;
 
+    /// <summary>
+    /// The distance at which a player with the Pet Panda picks up zen (MekkaMU, owner, 20 December 2026): the panda fetches it.
+    /// </summary>
+    internal const int PandaZenPickupDistance = 6;
+
+    private const byte PetGroup = 13;
+
+    private const short PetPandaNumber = 80;
+
     private static readonly TimeSpan RefusalLogInterval = TimeSpan.FromSeconds(10);
 
     private static readonly ConditionalWeakTable<Player, StrongBox<long>> LastRefusalLogs = new();
@@ -165,8 +174,9 @@ public class PickupItemAction
             return false;
         }
 
+        var maximum = droppedLocateable is DroppedMoney && HasPetPanda(player) ? PandaZenPickupDistance : MaximumPickupDistance;
         var dist = (int)player.GetDistanceTo(droppedLocateable);
-        if (dist > MaximumPickupDistance)
+        if (dist > maximum)
         {
             return false;
         }
@@ -191,6 +201,9 @@ public class PickupItemAction
             (int)player.GetDistanceTo(drop),
             reason);
     }
+
+    private static bool HasPetPanda(Player player)
+        => player.Inventory?.GetItem(InventoryConstants.PetSlot) is { Definition: { Group: PetGroup, Number: PetPandaNumber }, Durability: > 0 };
 
     private static string GetDistanceOrDeathReason(Player player)
     {
