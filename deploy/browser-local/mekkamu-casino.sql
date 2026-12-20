@@ -40,6 +40,14 @@ WITH reset AS (
  RETURNING 1)
 INSERT INTO casino_changed SELECT * FROM reset;
 
+-- Later on 20 December 2026 (owner): a 10 WCoin prize, fewer talismans of luck and Billion Coins, 1,000 WCoin less
+-- rare. Stored rules without the 10 WCoin prize are the table before.
+WITH reset AS (
+ UPDATE config."PlugInConfiguration" SET "CustomConfiguration"=NULL
+ WHERE "TypeId"='3f8c2a71-9d4e-4b1a-8e65-0c7d2b9a4f13' AND "CustomConfiguration" IS NOT NULL AND "CustomConfiguration" !~ '"Amount":\s*10\s*[\n}]'
+ RETURNING 1)
+INSERT INTO casino_changed SELECT * FROM reset;
+
 -- Moss talks through the casino plugin: the server only asks the talk plugins for an NPC without a window.
 WITH changed AS (
  UPDATE config."MonsterDefinition" SET "NpcWindow"=0 WHERE "Number"=492 AND "NpcWindow"<>0 RETURNING 1)
