@@ -115,7 +115,7 @@ WITH changed AS (
 ) INSERT INTO bicho_changed SELECT * FROM changed;
 WITH changed AS (
  INSERT INTO config."MonsterSpawnArea" AS spawn ("Id","GameMapId","MonsterDefinitionId","X1","Y1","X2","Y2","Direction","Quantity","SpawnTrigger","WaveNumber")
- SELECT md5('mekkamu/bicho/spawn/'||c.id)::uuid, town."Id", md5('mekkamu/bicho/npc/'||c.id)::uuid, 121, 130, 121, 130, 3, 1, 0, 0
+ SELECT md5('mekkamu/bicho/spawn/'||c.id)::uuid, town."Id", md5('mekkamu/bicho/npc/'||c.id)::uuid, 122, 130, 122, 130, 3, 1, 0, 0
  FROM bicho_config c
  JOIN config."GameMapDefinition" town ON town."GameConfigurationId"=c.id AND town."Number"=0 AND town."Discriminator"=0
  ON CONFLICT ("Id") DO UPDATE SET ("X1","Y1","X2","Y2","Direction")=(excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
