@@ -1,0 +1,38 @@
+-- Moss's casino in Elbeland (owner, 20 December 2026): each spin costs WCoin and gives one prize of the table in
+-- the casino plugin. The game server hands the item over; this keeps the spins and moves the WCoin.
+-- Apply to both a new and a running installation; running it again changes nothing. Prints the number of changed
+-- configuration rows; the game server must restart when it is not 0.
+BEGIN;
+CREATE TABLE IF NOT EXISTS mu_plugins.casino_spin (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ character_id uuid NOT NULL REFERENCES data."Character"("Id") ON DELETE CASCADE,
+ cost integer NOT NULL CHECK (cost>0),
+ wcoin integer NOT NULL DEFAULT 0 CHECK (wcoin>=0),
+ prize text NOT NULL,
+ spun_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS casino_spin_character ON mu_plugins.casino_spin (character_id, spun_at);
+
+-- Saves a spin, takes its cost and pays a WCoin prize, as coin grants the game server applies at once.
+CREATE OR REPLACE FUNCTION mu_plugins.casino_spin(actor uuid, cost integer, coins integer, won text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE spin uuid := gen_random_uuid(); owner_id uuid;
+BEGIN
+ SELECT c."AccountId" INTO owner_id FROM data."Character" c WHERE c."Id"=actor;
+ IF owner_id IS NULL OR cost<=0 OR coins<0 THEN RETURN false; END IF;
+ INSERT INTO mu_plugins.casino_spin (id, character_id, cost, wcoin, prize) VALUES (spin, actor, cost, coins, won);
+ INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
+ VALUES (gen_random_uuid(), owner_id, 0, -cost, now(), 'Moss casino, spin', 'casino/'||spin||'/cost');
+ IF coins>0 THEN
+   INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
+   VALUES (gen_random_uuid(), owner_id, 0, coins, now(), 'Moss casino, prize', 'casino/'||spin||'/prize');
+ END IF;
+ RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION mu_plugins.casino_spin(uuid,integer,integer,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mu_plugins.casino_spin(uuid,integer,integer,text) TO guild;
+
+-- Moss talks through the casino plugin: the server only asks the talk plugins for an NPC without a window.
+WITH changed AS (
+ UPDATE config."MonsterDefinition" SET "NpcWindow"=0 WHERE "Number"=492 AND "NpcWindow"<>0 RETURNING 1)
+SELECT count(*) FROM changed;
+COMMIT;
