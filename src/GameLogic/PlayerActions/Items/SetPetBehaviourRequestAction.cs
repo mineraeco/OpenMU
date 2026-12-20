@@ -32,4 +32,16 @@ public class SetPetBehaviourRequestAction
             await petCommandManager.SetBehaviourAsync(behaviour, target as IAttackable).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Commands the summoned monster of the player, like the Dark Raven.
+    /// </summary>
+    /// <param name="player">The player.</param>
+    /// <param name="targetId">The target identifier.</param>
+    /// <param name="behaviour">The behaviour.</param>
+    public async ValueTask RequestSummonChangeAsync(Player player, ushort targetId, PetBehaviour behaviour)
+    {
+        var target = behaviour == PetBehaviour.AttackTarget ? player.GetObject(targetId) as IAttackable : null;
+        await player.SetSummonBehaviourAsync(behaviour, target).ConfigureAwait(false);
+    }
 }

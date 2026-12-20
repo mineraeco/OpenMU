@@ -5173,6 +5173,24 @@ namespace MUnique.OpenMU.GameServer.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Summon Behaviour Changed View.
+        /// </summary>
+        public static string SummonBehaviourChangedViewPlugIn_Name {
+            get {
+                return ResourceManager.GetString("SummonBehaviourChangedViewPlugIn_Name", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to View plugin to signal a changed behaviour of the summoned monster, as a pet mode packet of the summon pet type..
+        /// </summary>
+        public static string SummonBehaviourChangedViewPlugIn_Description {
+            get {
+                return ResourceManager.GetString("SummonBehaviourChangedViewPlugIn_Description", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Handler for pet command request packets..
         /// </summary>
         public static string PetCommandRequestHandlerPlugIn_Description {

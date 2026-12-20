@@ -1347,6 +1347,14 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
     public ValueTask RemoveSummonAsync() => this._summon.RemoveAsync();
 
     /// <summary>
+    /// Commands the summoned monster, like the Dark Raven.
+    /// </summary>
+    /// <param name="behaviour">The behaviour.</param>
+    /// <param name="target">The target of <see cref="PetBehaviour.AttackTarget"/>.</param>
+    /// <returns>The task.</returns>
+    public ValueTask SetSummonBehaviourAsync(PetBehaviour behaviour, IAttackable? target) => this._summon.SetBehaviourAsync(behaviour, target);
+
+    /// <summary>
     /// Removes the pet command manager.
     /// </summary>
     public void RemovePetCommandManager()

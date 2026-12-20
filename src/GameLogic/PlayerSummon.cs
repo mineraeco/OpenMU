@@ -6,6 +6,7 @@ namespace MUnique.OpenMU.GameLogic;
 
 using MUnique.OpenMU.GameLogic.Attributes;
 using MUnique.OpenMU.GameLogic.NPC;
+using MUnique.OpenMU.GameLogic.PlayerActions.Items;
 using MUnique.OpenMU.Pathfinding;
 
 /// <summary>
@@ -35,6 +36,30 @@ internal sealed class PlayerSummon
     public Monster? AliveMonster => this.Current?.Monster is { IsAlive: true } monster ? monster : null;
 
     /// <summary>
+    /// Gets the behaviour the owner chose last, which the next summon starts with.
+    /// </summary>
+    public PetBehaviour Behaviour { get; private set; } = PetBehaviour.AttackRandom;
+
+    /// <summary>
+    /// Commands the summoned monster, like the Dark Raven.
+    /// </summary>
+    /// <param name="behaviour">The behaviour.</param>
+    /// <param name="target">The target of <see cref="PetBehaviour.AttackTarget"/>.</param>
+    public async ValueTask SetBehaviourAsync(PetBehaviour behaviour, IAttackable? target)
+    {
+        if (this.Current?.Intelligence is not SummonedMonsterIntelligence intelligence)
+        {
+            return;
+        }
+
+        await intelligence.SetBehaviourAsync(behaviour, target).ConfigureAwait(false);
+        if (intelligence.Behaviour != PetBehaviour.AttackTarget)
+        {
+            this.Behaviour = intelligence.Behaviour;
+        }
+    }
+
+    /// <summary>
     /// Creates a summoned monster for the player.
     /// </summary>
     /// <param name="definition">The definition.</param>
@@ -57,7 +82,7 @@ internal sealed class PlayerSummon
             Y1 = (byte)Math.Max(this._player.Position.Y - 3, byte.MinValue),
             Y2 = (byte)Math.Min(this._player.Position.Y + 3, byte.MaxValue),
         };
-        var intelligence = new SummonedMonsterIntelligence(this._player);
+        var intelligence = new SummonedMonsterIntelligence(this._player, this.Behaviour);
         var monster = new Monster(area, definition, gameMap, NullDropGenerator.Instance, intelligence, this._player.GameContext.PlugInManager, this._player.GameContext.PathFinderPool);
         // Calculated in double: a summon with a huge health would overflow the int with the health increase.
         var maximumHealth = (double)monster.Attributes[Stats.MaximumHealth];
@@ -68,6 +93,7 @@ internal sealed class PlayerSummon
         monster.Initialize();
         await gameMap.AddAsync(monster).ConfigureAwait(false);
         monster.OnSpawn();
+        await intelligence.SetBehaviourAsync(intelligence.Behaviour, null).ConfigureAwait(false);
     }
 
     /// <summary>

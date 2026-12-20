@@ -7,6 +7,7 @@ namespace MUnique.OpenMU.GameServer.MessageHandler.Pet;
 using System.Runtime.InteropServices;
 using MUnique.OpenMU.GameLogic;
 using MUnique.OpenMU.GameLogic.PlayerActions.Items;
+using MUnique.OpenMU.GameServer.RemoteView.Pet;
 using MUnique.OpenMU.Network.Packets.ClientToServer;
 using MUnique.OpenMU.Network.PlugIns;
 using MUnique.OpenMU.PlugIns;
@@ -43,6 +44,12 @@ internal class PetCommandRequestHandlerPlugIn : IPacketHandlerPlugIn
 
         // The pet type could be interesting here as well.
         // However, the game currently only supports the dark raven and only one offensive pet per player.
+        if (message.PetType == SummonPet.Type)
+        {
+            await this._requestAction.RequestSummonChangeAsync(player, message.TargetId, Convert(message.CommandMode)).ConfigureAwait(false);
+            return;
+        }
+
         await this._requestAction.RequestChangeAsync(player, message.TargetId, Convert(message.CommandMode)).ConfigureAwait(false);
     }
 

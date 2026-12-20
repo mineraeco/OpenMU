@@ -1491,6 +1491,12 @@
   <data name="PetBehaviourChangedViewPlugIn_Description" xml:space="preserve">
     <value>View plugin to signal a changed pet behaviour.</value>
   </data>
+  <data name="SummonBehaviourChangedViewPlugIn_Name" xml:space="preserve">
+    <value>Summon Behaviour Changed View</value>
+  </data>
+  <data name="SummonBehaviourChangedViewPlugIn_Description" xml:space="preserve">
+    <value>View plugin to signal a changed behaviour of the summoned monster, as a pet mode packet of the summon pet type.</value>
+  </data>
   <data name="PetInfoViewPlugIn_Name" xml:space="preserve">
     <value>Pet Info View</value>
   </data>

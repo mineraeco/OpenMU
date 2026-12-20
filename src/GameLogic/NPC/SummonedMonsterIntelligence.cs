@@ -4,19 +4,33 @@
 
 namespace MUnique.OpenMU.GameLogic.NPC;
 
+using MUnique.OpenMU.GameLogic.PlayerActions.Items;
+using MUnique.OpenMU.GameLogic.Views.Pet;
+
 /// <summary>
 /// The intelligence for a summoned monster.
 /// It's basically the same as for the <see cref="BasicMonsterIntelligence"/>, but chooses monsters as targets.
 /// </summary>
+/// <remarks>
+/// The owner commands it like the Dark Raven (<see cref="PetBehaviour"/>): idle, attack the nearest monster,
+/// attack together with the owner or attack one target until it dies.
+/// </remarks>
 public sealed class SummonedMonsterIntelligence : BasicMonsterIntelligence
 {
+    /// <summary>
+    /// How far from the owner the summon looks for targets.
+    /// </summary>
+    private const int SearchRange = 8;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="SummonedMonsterIntelligence"/> class.
     /// </summary>
     /// <param name="owner">The owner.</param>
-    public SummonedMonsterIntelligence(Player owner)
+    /// <param name="behaviour">The behaviour it starts with.</param>
+    public SummonedMonsterIntelligence(Player owner, PetBehaviour behaviour = PetBehaviour.AttackRandom)
     {
         this.Owner = owner;
+        this.Behaviour = behaviour == PetBehaviour.AttackTarget ? PetBehaviour.AttackRandom : behaviour;
 
         // Summons should be allowed to walk within safezones to follow their owner.
         this.CanWalkOnSafezone = true;
@@ -27,12 +41,40 @@ public sealed class SummonedMonsterIntelligence : BasicMonsterIntelligence
     /// </summary>
     public Player Owner { get; }
 
+    /// <summary>
+    /// Gets the behaviour commanded by the owner.
+    /// </summary>
+    public PetBehaviour Behaviour { get; private set; }
+
+    /// <summary>
+    /// Gets the target of <see cref="PetBehaviour.AttackTarget"/>.
+    /// </summary>
+    public IAttackable? CommandedTarget { get; private set; }
+
+    /// <summary>
+    /// Sets the behaviour commanded by the owner and tells the owner about it.
+    /// </summary>
+    /// <param name="behaviour">The behaviour.</param>
+    /// <param name="target">The target of <see cref="PetBehaviour.AttackTarget"/>.</param>
+    public async ValueTask SetBehaviourAsync(PetBehaviour behaviour, IAttackable? target)
+    {
+        if (behaviour == PetBehaviour.AttackTarget && !this.IsValidTarget(target))
+        {
+            behaviour = this.Behaviour == PetBehaviour.AttackTarget ? PetBehaviour.Idle : this.Behaviour;
+            target = null;
+        }
+
+        this.Behaviour = behaviour;
+        this.CommandedTarget = behaviour == PetBehaviour.AttackTarget ? target : null;
+        await this.Owner.InvokeViewPlugInAsync<ISummonBehaviourChangedViewPlugIn>(p => p.SummonBehaviourChangedAsync(this.Behaviour, this.CommandedTarget)).ConfigureAwait(false);
+    }
+
     /// <inheritdoc />
     public override void RegisterHit(IAttacker attacker)
     {
-        if (attacker == this.Owner)
+        if (attacker == this.Owner || this.Behaviour != PetBehaviour.AttackRandom)
         {
-            // Never attack the owner.
+            // Never attack the owner; the other commands choose their own targets.
             return;
         }
 
@@ -40,6 +82,31 @@ public sealed class SummonedMonsterIntelligence : BasicMonsterIntelligence
             || attacker.IsInRange(this.Npc.Position, this.Npc.Definition.AttackRange))
         {
             base.RegisterHit(attacker);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async ValueTask<IAttackable?> ResolveTargetAsync()
+    {
+        switch (this.Behaviour)
+        {
+            case PetBehaviour.Idle:
+                return null;
+            case PetBehaviour.AttackWithOwner:
+                return this.Owner.LastAttackedTarget.TryGetTarget(out var ownerTarget) && this.IsValidTarget(ownerTarget)
+                    ? ownerTarget
+                    : null;
+            case PetBehaviour.AttackTarget:
+                if (this.IsValidTarget(this.CommandedTarget))
+                {
+                    return this.CommandedTarget;
+                }
+
+                // Like the raven, it rests once its target is gone.
+                await this.SetBehaviourAsync(PetBehaviour.Idle, null).ConfigureAwait(false);
+                return null;
+            default:
+                return await base.ResolveTargetAsync().ConfigureAwait(false);
         }
     }
 
@@ -52,7 +119,7 @@ public sealed class SummonedMonsterIntelligence : BasicMonsterIntelligence
         // summon itself: it only attacks what it can actually see, and otherwise
         // approaches the nearest target instead of idling.
         var nextTarget = NpcTargetSelection.GetNearestPreferVisible(
-            currentMap?.GetAttackablesInRange(this.Owner.Position, 8)
+            currentMap?.GetAttackablesInRange(this.Owner.Position, SearchRange)
                 .Where(o => o is Monster { SummonedBy: null, IsAlive: true })
                 .OfType<NonPlayerCharacter>()
             ?? [],
@@ -84,5 +151,13 @@ public sealed class SummonedMonsterIntelligence : BasicMonsterIntelligence
         }
 
         return true;
+    }
+
+    private bool IsValidTarget([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] IAttackable? target)
+    {
+        return target is Monster { SummonedBy: null, IsAlive: true } monster
+               && monster.Definition.ObjectKind != NpcObjectKind.Guard
+               && monster.CurrentMap == this.Owner.CurrentMap
+               && monster.IsInRange(this.Owner.Position, SearchRange);
     }
 }

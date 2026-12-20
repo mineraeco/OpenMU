@@ -126,6 +126,12 @@ public abstract class AttackableNpcBase : NonPlayerCharacter, IAttackable
             skill = new SkillEntry { Skill = ice };
         }
 
+        if (attacker is Player hittingPlayer)
+        {
+            // Every hit counts as the player's target, so a pet or summon attacking with its owner follows plain hits and area skills too.
+            hittingPlayer.LastAttackedTarget.SetTarget(this);
+        }
+
         var hitInfo = await attacker.CalculateDamageAsync(this, skill, isCombo, damageFactor).ConfigureAwait(false);
 
         if (skill?.Skill is not { } attackSkill || attackSkill.DamageType != DamageType.Fenrir)

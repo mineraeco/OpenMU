@@ -152,6 +152,27 @@ public class BasicMonsterIntelligence : INpcIntelligence, IDisposable
     }
 
     /// <summary>
+    /// Returns the current target if still valid, otherwise searches for a new one.
+    /// </summary>
+    protected virtual async ValueTask<IAttackable?> ResolveTargetAsync()
+    {
+        if (this.CurrentTarget is not null && this.IsCurrentTargetValid())
+        {
+            // Double-check the target is still within the observer list (needed for
+            // players who have moved out of view range server-side).
+            if (!await this.IsTargetInObserversAsync(this.CurrentTarget).ConfigureAwait(false)
+                && this.CurrentTarget is IWorldObserver)
+            {
+                return await this.SearchNextTargetAsync().ConfigureAwait(false);
+            }
+
+            return this.CurrentTarget;
+        }
+
+        return await this.SearchNextTargetAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Determines whether this instance can attack this tick.
     /// </summary>
     protected virtual ValueTask<bool> CanAttackAsync() => ValueTask.FromResult(true);
@@ -268,27 +289,6 @@ public class BasicMonsterIntelligence : INpcIntelligence, IDisposable
 
         // Nothing else to do, wander randomly.
         await this.Monster.RandomMoveAsync().ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Returns the current target if still valid, otherwise searches for a new one.
-    /// </summary>
-    private async ValueTask<IAttackable?> ResolveTargetAsync()
-    {
-        if (this.CurrentTarget is not null && this.IsCurrentTargetValid())
-        {
-            // Double-check the target is still within the observer list (needed for
-            // players who have moved out of view range server-side).
-            if (!await this.IsTargetInObserversAsync(this.CurrentTarget).ConfigureAwait(false)
-                && this.CurrentTarget is IWorldObserver)
-            {
-                return await this.SearchNextTargetAsync().ConfigureAwait(false);
-            }
-
-            return this.CurrentTarget;
-        }
-
-        return await this.SearchNextTargetAsync().ConfigureAwait(false);
     }
 
     /// <summary>
