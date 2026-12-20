@@ -24,7 +24,7 @@ WITH updated AS (
 -- Imperial Guardian bosses. The map mini-bosses have their own block at the end.
 -- Since 20 December 2026 (owner): the illusions of Kundun have three times that health and twice the damage and
 -- attack rate, with half again the defense; Kundun twice the health, four times the damage and five times the attack
--- rate; Selupan three quarters of Medusa (1.5 billion health), his skills without the double damage.
+-- rate; Selupan three quarters of Medusa with 1 billion health, his skills without the double damage.
 WITH boss_stats(number, health, defense, min_dmg, max_dmg, attack_rate, defense_rate) AS (
  VALUES (161, 18000, 270, 660, 688, 1020, 210), (181, 36000, 420, 880, 908, 1420, 300),
    (189, 84000, 765, 1400, 1440, 1840, 480), (197, 300000, 1500, 2400, 2500, 3120, 885),
@@ -35,7 +35,7 @@ WITH boss_stats(number, health, defense, min_dmg, max_dmg, attack_rate, defense_
    (80, 50000, 480, 620, 720, 830, 300), (81, 12600, 220, 380, 400, 620, 180), (82, 60000, 600, 900, 1120, 900, 370),
    (83, 30000, 460, 640, 720, 770, 320), (135, 52000, 800, 740, 820, 1100, 400), (295, 6000000, 2000, 3000, 4000, 3000, 1600),
    (349, 1000000, 1600, 2000, 3000, 4000, 740), (361, 3000000, 15000, 6000, 7000, 6000, 5000), (362, 800000, 10000, 4000, 5000, 4000, 3000),
-   (363, 700000, 10000, 4000, 5000, 4200, 3200), (364, 10000000, 13000, 5000, 6000, 5600, 4400), (459, 1500000000, 18750, 67500, 90000, 30000, 6750),
+   (363, 700000, 10000, 4000, 5000, 4200, 3200), (364, 10000000, 13000, 5000, 6000, 5600, 4400), (459, 1000000000, 18750, 67500, 90000, 30000, 6750),
    (504, 3600000, 9100, 5360, 8260, 5000, 2970), (505, 2000000, 10000, 4200, 6800, 4000, 3000), (506, 3200000, 11200, 5200, 8000, 5200, 3600),
    (507, 2400000, 10400, 4400, 7200, 4400, 2400), (508, 3000000, 11000, 5000, 7800, 5000, 3000), (509, 2600000, 10600, 4600, 7400, 4600, 2600),
    (510, 2800000, 10800, 4800, 7600, 4800, 2800), (511, 2200000, 10200, 4200, 7000, 4200, 2200)
