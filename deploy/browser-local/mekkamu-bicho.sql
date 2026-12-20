@@ -1,6 +1,7 @@
--- Jogo do Bicho (owner, 20 December 2026): bets in WCoin on a number of 0000 to 9999, drawn every day at 22:00 in
--- Brasília. The fixed pay of the real game: 18x on the animal, 60x on the last two digits, 600x on the last three
--- and 4,000x on all four. The Bicheiro sits in the bar of Lorencia. The game server draws the number and calls these.
+-- Jogo do Bicho (owner, 20 December 2026): bets in WCoin on one of 25 animals; every day at 22:00 in Brasília a number
+-- of 00 to 99 is drawn, whose animal wins and pays 15x (the plugin's rules). The Bicheiro stands in the bar of Lorencia.
+-- The game server draws the number and calls these. The tables also hold kinds 2 to 4 (two, three and four digits),
+-- from the first version; the plugin only takes the animal.
 -- Apply to both a new and a running installation; running it again changes nothing. Prints the number of changed
 -- configuration rows; the game server must restart when it is not 0.
 BEGIN;
@@ -93,7 +94,14 @@ REVOKE ALL ON FUNCTION mu_plugins.bicho_draw(date,integer,integer[]) FROM PUBLIC
 GRANT EXECUTE ON FUNCTION mu_plugins.bicho_draw(date,integer,integer[]) TO guild;
 GRANT SELECT ON mu_plugins.bicho_draw, mu_plugins.bicho_bet TO guild;
 
--- The Bicheiro: an NPC of ours, sitting in the bar of Lorencia.
+-- The plugin writes its rules again when the stored ones are cleared; rules without the single pay are the first version's.
+WITH reset AS (
+ UPDATE config."PlugInConfiguration" SET "CustomConfiguration"=NULL
+ WHERE "TypeId"='6b1d2f84-3c7e-4a90-b5d1-8e2f4c6a9d37' AND "CustomConfiguration" IS NOT NULL AND "CustomConfiguration" NOT LIKE '%"Pay":%'
+ RETURNING 1)
+INSERT INTO bicho_changed SELECT * FROM reset;
+
+-- The Bicheiro: an NPC of ours in the bar of Lorencia.
 WITH changed AS (
  INSERT INTO config."MonsterDefinition" ("Id","GameConfigurationId","Number","Designation","MoveRange","AttackRange","ViewRange","MoveDelay","AttackDelay","RespawnDelay",
    "Attribute","NumberOfMaximumItemDrops","NpcWindow","ObjectKind","IntroducedIn","IsActive","DropsNoZen")
@@ -105,7 +113,7 @@ WITH changed AS (
 ) INSERT INTO bicho_changed SELECT * FROM changed;
 WITH changed AS (
  INSERT INTO config."MonsterSpawnArea" AS spawn ("Id","GameMapId","MonsterDefinitionId","X1","Y1","X2","Y2","Direction","Quantity","SpawnTrigger","WaveNumber")
- SELECT md5('mekkamu/bicho/spawn/'||c.id)::uuid, town."Id", md5('mekkamu/bicho/npc/'||c.id)::uuid, 122, 130, 122, 130, 3, 1, 0, 0
+ SELECT md5('mekkamu/bicho/spawn/'||c.id)::uuid, town."Id", md5('mekkamu/bicho/npc/'||c.id)::uuid, 124, 129, 124, 129, 3, 1, 0, 0
  FROM bicho_config c
  JOIN config."GameMapDefinition" town ON town."GameConfigurationId"=c.id AND town."Number"=0 AND town."Discriminator"=0
  ON CONFLICT ("Id") DO UPDATE SET ("X1","Y1","X2","Y2","Direction")=(excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
