@@ -115,23 +115,31 @@ WITH changed AS (
 ) INSERT INTO bicho_changed SELECT * FROM changed;
 WITH changed AS (
  INSERT INTO config."MonsterSpawnArea" AS spawn ("Id","GameMapId","MonsterDefinitionId","X1","Y1","X2","Y2","Direction","Quantity","SpawnTrigger","WaveNumber")
- SELECT md5('mekkamu/bicho/spawn/'||c.id)::uuid, town."Id", md5('mekkamu/bicho/npc/'||c.id)::uuid, 122, 130, 122, 130, 3, 1, 0, 0
+ SELECT md5('mekkamu/bicho/spawn/'||c.id)::uuid, town."Id", md5('mekkamu/bicho/npc/'||c.id)::uuid, 122, 131, 122, 131, 3, 1, 0, 0
  FROM bicho_config c
  JOIN config."GameMapDefinition" town ON town."GameConfigurationId"=c.id AND town."Number"=0 AND town."Discriminator"=0
  ON CONFLICT ("Id") DO UPDATE SET ("X1","Y1","X2","Y2","Direction")=(excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
  WHERE (spawn."X1",spawn."Y1",spawn."X2",spawn."Y2",spawn."Direction") IS DISTINCT FROM (excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
  RETURNING 1
 ) INSERT INTO bicho_changed SELECT * FROM changed;
--- Two Crossbow Guards, the ones standing at the Devil Square's entrance in Devias, keep the Bicheiro's table (owner).
+-- Two guards keep the Bicheiro's table (owner): an NPC of ours on Blood Castle's King Orc, which the client draws.
+WITH changed AS (
+ INSERT INTO config."MonsterDefinition" ("Id","GameConfigurationId","Number","Designation","MoveRange","AttackRange","ViewRange","MoveDelay","AttackDelay","RespawnDelay",
+   "Attribute","NumberOfMaximumItemDrops","NpcWindow","ObjectKind","IntroducedIn","IsActive","DropsNoZen")
+ SELECT md5('mekkamu/bicho/guard-npc/'||c.id)::uuid, c.id, 604, 'Guard||pt=Guarda||es=Guardia', 0, 0, 0, interval '0', interval '0', interval '0', 0, 0, 0,
+   (SELECT "ObjectKind" FROM config."MonsterDefinition" WHERE "GameConfigurationId"=c.id AND "Number"=371), 0, true, false
+ FROM bicho_config c
+ ON CONFLICT ("Id") DO NOTHING
+ RETURNING 1
+) INSERT INTO bicho_changed SELECT * FROM changed;
 WITH changed AS (
  INSERT INTO config."MonsterSpawnArea" AS spawn ("Id","GameMapId","MonsterDefinitionId","X1","Y1","X2","Y2","Direction","Quantity","SpawnTrigger","WaveNumber")
- SELECT md5('mekkamu/bicho/guard/'||g.n||'/'||c.id)::uuid, town."Id", guard."Id", 121, g.y, 121, g.y, 3, 1, 0, 0
+ SELECT md5('mekkamu/bicho/guard/'||g.n||'/'||c.id)::uuid, town."Id", md5('mekkamu/bicho/guard-npc/'||c.id)::uuid, 121, g.y, 121, g.y, 3, 1, 0, 0
  FROM bicho_config c
  CROSS JOIN (VALUES (1, 131), (2, 127)) AS g(n, y)
  JOIN config."GameMapDefinition" town ON town."GameConfigurationId"=c.id AND town."Number"=0 AND town."Discriminator"=0
- JOIN config."MonsterDefinition" guard ON guard."GameConfigurationId"=c.id AND guard."Number"=247
- ON CONFLICT ("Id") DO UPDATE SET ("X1","Y1","X2","Y2","Direction")=(excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
- WHERE (spawn."X1",spawn."Y1",spawn."X2",spawn."Y2",spawn."Direction") IS DISTINCT FROM (excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
+ ON CONFLICT ("Id") DO UPDATE SET ("MonsterDefinitionId","X1","Y1","X2","Y2","Direction")=(excluded."MonsterDefinitionId",excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
+ WHERE (spawn."MonsterDefinitionId",spawn."X1",spawn."Y1",spawn."X2",spawn."Y2",spawn."Direction") IS DISTINCT FROM (excluded."MonsterDefinitionId",excluded."X1",excluded."Y1",excluded."X2",excluded."Y2",excluded."Direction")
  RETURNING 1
 ) INSERT INTO bicho_changed SELECT * FROM changed;
 SELECT count(*) FROM bicho_changed;
