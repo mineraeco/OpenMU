@@ -41,7 +41,7 @@ END $$;
 CREATE TEMP TABLE dye_offer (package int, name text, dye int, product int, price_seq int) ON COMMIT DROP;
 INSERT INTO dye_offer VALUES
  (280, 'Red Dye', 1, 310, 600), (281, 'Blue Dye', 2, 311, 601), (282, 'Gold Dye', 3, 312, 602),
- (283, 'Purple Dye', 4, 313, 603), (284, 'Green Dye', 5, 314, 604), (285, 'Pink Dye', 6, 315, 605),
+ (284, 'Green Dye', 5, 314, 604), (285, 'Pink Dye', 6, 315, 605),
  (286, 'White Dye', 7, 316, 606);
 WITH added AS (
  INSERT INTO config."CashShopPackage" ("Id","CashShopConfigurationId","PackageSequence","Name","Price","CoinType","IsForSale","IsGiftable","IsBundle")
@@ -61,5 +61,10 @@ WITH added AS (
  ON CONFLICT ("Id") DO NOTHING
  RETURNING 1
 ) INSERT INTO dye_changed SELECT * FROM added;
+-- Purple looked like pink: it isn't sold (owner, 21 December 2026).
+WITH removed AS (
+ UPDATE config."CashShopPackage" SET "IsForSale"=false WHERE "PackageSequence"=283 AND "Name"='Purple Dye' AND "IsForSale"
+ RETURNING 1
+) INSERT INTO dye_changed SELECT * FROM removed;
 SELECT count(*) FROM dye_changed;
 COMMIT;
