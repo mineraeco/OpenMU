@@ -20,6 +20,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON mu_plugins.dye_owned, mu_plugins.dye_cho
 ALTER TABLE mu_plugins.dye_owned DROP CONSTRAINT IF EXISTS dye_owned_dye_check, ADD CONSTRAINT dye_owned_dye_check CHECK (dye BETWEEN 1 AND 8);
 ALTER TABLE mu_plugins.dye_choice DROP CONSTRAINT IF EXISTS dye_choice_wing_check, ADD CONSTRAINT dye_choice_wing_check CHECK (wing BETWEEN 0 AND 8);
 ALTER TABLE mu_plugins.dye_choice DROP CONSTRAINT IF EXISTS dye_choice_cape_check, ADD CONSTRAINT dye_choice_cape_check CHECK (cape BETWEEN 0 AND 8);
+-- The armour's colour (owner, 21 December 2026): the same colours the account bought, picked apart from the wings.
+ALTER TABLE mu_plugins.dye_choice ADD COLUMN IF NOT EXISTS armor smallint NOT NULL DEFAULT 0;
+ALTER TABLE mu_plugins.dye_choice DROP CONSTRAINT IF EXISTS dye_choice_armor_check, ADD CONSTRAINT dye_choice_armor_check CHECK (armor BETWEEN 0 AND 8);
 
 -- The Dye item, a copy of the Talisman of Luck's definition (14/53) under its own number and name.
 DO $$
