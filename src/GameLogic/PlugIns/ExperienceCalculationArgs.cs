@@ -37,4 +37,13 @@ public sealed class ExperienceCalculationArgs
     /// Gets or sets the calculated experience. It can be modified by the plugins.
     /// </summary>
     public double Experience { get; set; }
+
+    /// <summary>
+    /// Gets the experience at the server's rate (and the map's), before the character's, VIP and item multipliers.
+    /// </summary>
+    /// <remarks>
+    /// A flat bonus is a share of it, added to <see cref="Experience"/>, like the class line bonus of a party: with a
+    /// rate of 100, a bonus of 20% raises every rate by 20, whatever the character's other multipliers are.
+    /// </remarks>
+    public double BaseExperience { get; init; }
 }

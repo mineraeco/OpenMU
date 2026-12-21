@@ -40,6 +40,30 @@ public class ExperiencePlugInTests
     }
 
     /// <summary>
+    /// Tests that a plugin gets the experience at the server's rate, which a flat bonus is a share of, and that the
+    /// character's bonuses don't change it.
+    /// </summary>
+    [Test]
+    public async ValueTask CalculationPlugInGetsTheBaseExperienceAsync()
+    {
+        var player = await this.CreatePlayerAsync().ConfigureAwait(false);
+        var killedObject = CreateKilledObject(level: 100);
+        var recorder = new BaseRecordingPlugIn();
+        player.GameContext.PlugInManager.RegisterPlugInAtPlugInPoint<IExperienceCalculationPlugIn>(recorder);
+
+        await player.CalculateExpAfterKillAsync(killedObject).ConfigureAwait(false);
+        var (plainBase, plainExperience) = recorder.Last;
+        Assert.That(plainBase, Is.GreaterThan(0));
+        Assert.That(plainBase, Is.EqualTo(plainExperience).Within(0.001));
+
+        player.Attributes!.AddElement(new ConstantElement(1, AggregateType.AddRaw), Stats.BonusExperienceRate);
+        await player.CalculateExpAfterKillAsync(killedObject).ConfigureAwait(false);
+        var (bonusBase, bonusExperience) = recorder.Last;
+        Assert.That(bonusBase, Is.EqualTo(plainBase).Within(0.001));
+        Assert.That(bonusExperience, Is.EqualTo(plainExperience * 2).Within(0.001));
+    }
+
+    /// <summary>
     /// Tests that the calculation plugin also affects the experience which is actually granted.
     /// </summary>
     [Test]
@@ -168,6 +192,18 @@ public class ExperiencePlugInTests
         public ValueTask CalculateExperienceAsync(Player player, ExperienceCalculationArgs args)
         {
             args.Experience *= 2;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Guid("5D2B9F60-1C7E-4A83-B6E4-2F9A0D3C8E71")]
+    private sealed class BaseRecordingPlugIn : IExperienceCalculationPlugIn
+    {
+        public (double BaseExperience, double Experience) Last { get; private set; }
+
+        public ValueTask CalculateExperienceAsync(Player player, ExperienceCalculationArgs args)
+        {
+            this.Last = (args.BaseExperience, args.Experience);
             return ValueTask.CompletedTask;
         }
     }

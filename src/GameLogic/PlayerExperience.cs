@@ -80,13 +80,15 @@ internal sealed class PlayerExperience
         var gameRate = isMasterExperience ? this._player.GameContext.MasterExperienceRate : this._player.GameContext.ExperienceRate;
 
         var experience = killedObject.CalculateBaseExperience(attributes[Stats.TotalLevel]);
+        var mapMultiplier = this._player.CurrentMap?.Definition.ExpMultiplier ?? 1;
+        var baseExperience = experience * gameRate * mapMultiplier;
         experience *= gameRate * (Resets.VipResetTier.For(this._player)?.ExperienceMultiplier ?? 1);
         experience *= attributes[expRateAttribute] * (1 + attributes[Stats.BonusExperienceRate]);
-        experience *= this._player.CurrentMap?.Definition.ExpMultiplier ?? 1;
+        experience *= mapMultiplier;
 
         if (this._player.GameContext.PlugInManager.GetPlugInPoint<IExperienceCalculationPlugIn>() is { } plugInPoint)
         {
-            var args = new ExperienceCalculationArgs(killedObject, isMasterExperience, experience);
+            var args = new ExperienceCalculationArgs(killedObject, isMasterExperience, experience) { BaseExperience = baseExperience };
             await plugInPoint.CalculateExperienceAsync(this._player, args).ConfigureAwait(false);
             experience = args.Experience;
         }
