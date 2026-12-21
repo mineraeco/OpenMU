@@ -183,5 +183,19 @@ WITH changed AS (
    OR "NpcWindow"<>0)
  RETURNING 1
 ) INSERT INTO loan_changed SELECT * FROM changed;
+-- The Emissário stands still in Lorencia (owner, 21 December 2026), where players find him to pay back: his spawn there
+-- is always on instead of wandering, and his wandering places in Devias and Elbeland are gone.
+WITH changed AS (
+ UPDATE config."MonsterSpawnArea" s SET "SpawnTrigger"=0
+ FROM config."MonsterDefinition" m, config."GameMapDefinition" g
+ WHERE m."Id"=s."MonsterDefinitionId" AND g."Id"=s."GameMapId" AND m."Number"=568 AND g."Number"=0 AND s."SpawnTrigger"<>0
+ RETURNING 1
+) INSERT INTO loan_changed SELECT * FROM changed;
+WITH changed AS (
+ DELETE FROM config."MonsterSpawnArea" s
+ USING config."MonsterDefinition" m, config."GameMapDefinition" g
+ WHERE m."Id"=s."MonsterDefinitionId" AND g."Id"=s."GameMapId" AND m."Number"=568 AND g."Number"<>0
+ RETURNING 1
+) INSERT INTO loan_changed SELECT * FROM changed;
 SELECT count(*) FROM loan_changed;
 COMMIT;
