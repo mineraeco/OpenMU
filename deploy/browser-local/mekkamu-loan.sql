@@ -1,7 +1,7 @@
 -- WCoin loans of the Clã Bancário (owner, 21 December 2026): a player buys WCoin at R$ 0,01 each, at least 500, through
 -- the same Stripe Checkout as the VIP. Each purchase is a loan of its own. Who pays back the WCoin plus 20% to the
 -- Emissário do Clã Bancário (Zyro, 568) within 168 hours, in as many parts as wanted, gets the payment refunded; after
--- that the money stays with the server, and so does what was paid back so far.
+-- that the money stays with the server, and what was paid back so far comes back less its share of the interest.
 -- The marketplace's webhook calls loan_grant; the game server's plugin (MekkaMU WCoin loans) calls loan_pay; the
 -- marketplace's refund worker calls loan_refunds_due and loan_refund_done / loan_refund_failed.
 -- Apply to both a new and a running installation; running it again changes nothing. Prints the number of changed
@@ -32,6 +32,10 @@ CREATE TABLE IF NOT EXISTS mu_plugins.wcoin_loan (
  refunded_at timestamptz);
 -- What went back: the payment less the fee Stripe kept on it (owner, 21 December 2026).
 ALTER TABLE mu_plugins.wcoin_loan ADD COLUMN IF NOT EXISTS refund_cents integer;
+-- A loan not paid back in time gives back what was paid of it less its share of the interest (owner, 21 December
+-- 2026: "os juros valem"): paid × coins ÷ owed, rounded down. expired_at is set once, with the WCoin given back.
+ALTER TABLE mu_plugins.wcoin_loan ADD COLUMN IF NOT EXISTS expired_at timestamptz;
+ALTER TABLE mu_plugins.wcoin_loan ADD COLUMN IF NOT EXISTS returned integer;
 CREATE INDEX IF NOT EXISTS wcoin_loan_account ON mu_plugins.wcoin_loan (account_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS wcoin_loan_refund ON mu_plugins.wcoin_loan (refund_state) WHERE refund_state IN ('pending','approved');
 
@@ -98,6 +102,30 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION mu_plugins.loan_pay(uuid,uuid,integer) FROM PUBLIC;
 
+-- Settles the loans whose time ran out: each gives back the WCoin paid of it less their share of the interest, as a
+-- coin grant the game server applies. Returns them, once; another server running it at the same time gets none of them.
+CREATE OR REPLACE FUNCTION mu_plugins.loan_expire()
+RETURNS TABLE (id uuid, account_id uuid, coins integer, returned integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+ RETURN QUERY
+ WITH due AS (
+   SELECT l.id FROM mu_plugins.wcoin_loan l
+   WHERE l.repaid_at IS NULL AND l.expired_at IS NULL AND l.due_at<=now()
+   FOR UPDATE SKIP LOCKED),
+ settled AS (
+   UPDATE mu_plugins.wcoin_loan l SET expired_at=now(), returned=(l.paid::bigint*l.coins/l.owed)::integer
+   FROM due WHERE l.id=due.id
+   RETURNING l.id, l.account_id, l.coins, l.returned),
+ grants AS (
+   INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","GrantedBy","Reference")
+   SELECT gen_random_uuid(), s.account_id, 0, s.returned, now(), 'Clã Bancário, payments back', 'loan', 'loan/'||s.id||'/returned'
+   FROM settled s WHERE s.returned>0
+   RETURNING 1)
+ SELECT s.id, s.account_id, s.coins, s.returned FROM settled s;
+END $$;
+REVOKE ALL ON FUNCTION mu_plugins.loan_expire() FROM PUBLIC;
+
 -- The loans whose refund may go out now: approved ones, and pending ones too when refunds are automatic.
 CREATE OR REPLACE FUNCTION mu_plugins.loan_refunds_due(automatic boolean)
 RETURNS TABLE (id uuid, session_id text, payment_intent text, cents integer)
@@ -142,6 +170,7 @@ GRANT EXECUTE ON FUNCTION mu_plugins.loan_refunds_due(boolean) TO vip_fulfillmen
 GRANT EXECUTE ON FUNCTION mu_plugins.loan_refund_done(uuid,text,integer) TO vip_fulfillment;
 GRANT EXECUTE ON FUNCTION mu_plugins.loan_refund_failed(uuid,text) TO vip_fulfillment;
 GRANT EXECUTE ON FUNCTION mu_plugins.loan_pay(uuid,uuid,integer) TO guild;
+GRANT EXECUTE ON FUNCTION mu_plugins.loan_expire() TO guild;
 GRANT SELECT, UPDATE (announced) ON mu_plugins.wcoin_loan TO guild;
 GRANT SELECT ON mu_plugins.wcoin_loan_payment TO guild;
 
