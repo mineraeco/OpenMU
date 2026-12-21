@@ -77,5 +77,59 @@ WITH changed AS (
  WHERE NOT EXISTS (SELECT FROM config."ItemBasePowerUpDefinition" pu WHERE pu."ItemDefinitionId"=d."Id" AND pu."TargetAttributeId"=b.attribute)
  RETURNING 1
 ) INSERT INTO shop_changed SELECT * FROM changed;
+-- Prices of 21 December 2026 (owner): every item for a time comes for 1, 7, 15 and 30 days at a price per day: rings
+-- 150, pets 250, the black and blue Fenrir 300 and the gold one 350 (the Fenrir only for 7, 15 and 30 days). The
+-- Talisman of Luck costs 150, five of them 750.
+CREATE TEMP TABLE shop_price (name text, per_day int, days int[]) ON COMMIT DROP;
+INSERT INTO shop_price VALUES
+ ('Panda Ring', 150, '{1,7,15,30}'), ('Skeleton Transformation Ring', 150, '{1,7,15,30}'), ('Wizard Ring', 150, '{1,7,15,30}'),
+ ('Elite Skeleton Transformation Ring', 150, '{1,7,15,30}'), ('Jack O''lantern Transformation Ring', 150, '{1,7,15,30}'),
+ ('Christmas Transformation Ring', 150, '{1,7,15,30}'), ('Snowman Transformation Ring', 150, '{1,7,15,30}'),
+ ('Pet Panda', 250, '{1,7,15,30}'), ('Pet Skeleton', 250, '{1,7,15,30}'), ('Pet Unicorn', 250, '{1,7,15,30}'),
+ ('Demon', 250, '{1,7,15,30}'), ('Spirit of Guardian', 250, '{1,7,15,30}'),
+ ('Black Fenrir', 300, '{7,15,30}'), ('Blue Fenrir', 300, '{7,15,30}'), ('Gold Fenrir', 350, '{7,15,30}');
+CREATE TEMP TABLE priced ON COMMIT DROP AS
+SELECT p."Id" AS package, s.per_day, s.days FROM config."CashShopPackage" p JOIN shop_price s ON s.name=split_part(p."Name",'||',1);
+
+WITH changed AS (
+ DELETE FROM config."CashShopProduct" v USING priced r
+ WHERE v."CashShopPackageId"=r.package AND NOT (extract(day FROM v."Duration")::int = ANY (r.days))
+ RETURNING 1
+) INSERT INTO shop_changed SELECT * FROM changed;
+WITH changed AS (
+ UPDATE config."CashShopProduct" v SET "Price"=r.per_day*extract(day FROM v."Duration")::int
+ FROM priced r
+ WHERE v."CashShopPackageId"=r.package AND v."Price"<>r.per_day*extract(day FROM v."Duration")::int
+ RETURNING 1
+) INSERT INTO shop_changed SELECT * FROM changed;
+WITH missing AS (
+ SELECT r.package, r.per_day, d AS days, t."ItemDefinitionId", t."ProductSequence", t."ItemLevel", t."Quantity"
+ FROM priced r CROSS JOIN unnest(r.days) d
+ CROSS JOIN LATERAL (SELECT * FROM config."CashShopProduct" v WHERE v."CashShopPackageId"=r.package ORDER BY v."PriceSequence" LIMIT 1) t
+ WHERE NOT EXISTS (SELECT FROM config."CashShopProduct" v WHERE v."CashShopPackageId"=r.package AND extract(day FROM v."Duration")::int=d)
+), added AS (
+ INSERT INTO config."CashShopProduct" ("Id","ItemDefinitionId","CashShopPackageId","ProductSequence","PriceSequence","Price","ItemLevel","Quantity","Duration")
+ SELECT md5('mekkamu/cash-shop/price/'||m.package||'/'||m.days)::uuid, m."ItemDefinitionId", m.package, m."ProductSequence",
+   (SELECT max("PriceSequence") FROM config."CashShopProduct") + row_number() OVER (ORDER BY m.package, m.days),
+   m.per_day*m.days, m."ItemLevel", m."Quantity", make_interval(days => m.days)
+ FROM missing m
+ RETURNING 1
+) INSERT INTO shop_changed SELECT * FROM added;
+WITH changed AS (
+ UPDATE config."CashShopPackage" p SET "Price"=r.per_day*(SELECT min(x) FROM unnest(r.days) x)
+ FROM priced r WHERE p."Id"=r.package AND p."Price"<>r.per_day*(SELECT min(x) FROM unnest(r.days) x)
+ RETURNING 1
+) INSERT INTO shop_changed SELECT * FROM changed;
+WITH changed AS (
+ UPDATE config."CashShopProduct" v SET "Price"=150*v."Quantity"
+ FROM config."CashShopPackage" p
+ WHERE p."Id"=v."CashShopPackageId" AND split_part(p."Name",'||',1)='Talisman of Luck' AND v."Price"<>150*v."Quantity"
+ RETURNING 1
+) INSERT INTO shop_changed SELECT * FROM changed;
+WITH changed AS (
+ UPDATE config."CashShopPackage" p SET "Price"=150
+ WHERE split_part(p."Name",'||',1)='Talisman of Luck' AND p."Price"<>150
+ RETURNING 1
+) INSERT INTO shop_changed SELECT * FROM changed;
 SELECT count(*) FROM shop_changed;
 COMMIT;
