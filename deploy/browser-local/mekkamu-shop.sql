@@ -45,5 +45,34 @@ WITH added AS (
  ON CONFLICT ("Id") DO NOTHING
  RETURNING 1
 ) INSERT INTO shop_changed SELECT * FROM added;
+-- The event rings give bonuses like the Panda and Skeleton rings (owner, 21 December 2026): Elite Skeleton +40 damage
+-- and curse, defense +10%; Jack O'lantern +40 damage and curse, +30 final damage; Christmas +30 damage and curse,
+-- experience +10%; Snowman +30 damage and curse, maximum life +10%. The client shows the same lines (itemTooltip.ts).
+CREATE TEMP TABLE ring_bonus (item_number int, attribute uuid, value real, aggregate int) ON COMMIT DROP;
+INSERT INTO ring_bonus VALUES
+ (39, 'bb6f0151-eab2-4a9d-bfe3-51e145f36c52', 40, 0), (39, '60868001-6a67-408c-bfdb-320670a9a682', 40, 0), (39, 'eb098c46-60d4-4ca6-bbd4-5b6270a1407b', 1.1, 1),
+ (40, 'bb6f0151-eab2-4a9d-bfe3-51e145f36c52', 40, 0), (40, '60868001-6a67-408c-bfdb-320670a9a682', 40, 0),
+ (41, 'bb6f0151-eab2-4a9d-bfe3-51e145f36c52', 30, 0), (41, '60868001-6a67-408c-bfdb-320670a9a682', 30, 0), (41, '1ad454d4-bef9-416e-bc49-82a5b0277fc7', 1.1, 1),
+ (68, 'bb6f0151-eab2-4a9d-bfe3-51e145f36c52', 30, 0), (68, '60868001-6a67-408c-bfdb-320670a9a682', 30, 0), (68, 'a6c39a5c-295f-415e-a314-5e9f9a748d27', 1.1, 1);
+-- The final damage of the Jack O'lantern is the Panda ring's own "Late Damage Bonus" attribute.
+INSERT INTO ring_bonus SELECT 40, pu."TargetAttributeId", 30, 0
+ FROM config."ItemBasePowerUpDefinition" pu JOIN config."ItemDefinition" d ON d."Id"=pu."ItemDefinitionId"
+ JOIN config."AttributeDefinition" a ON a."Id"=pu."TargetAttributeId"
+ WHERE d."Group"=13 AND d."Number"=76 AND a."Designation" LIKE 'Late Damage Bonus%' LIMIT 1;
+
+WITH changed AS (
+ UPDATE config."ItemBasePowerUpDefinition" pu SET "BaseValue"=b.value, "AggregateType"=b.aggregate
+ FROM ring_bonus b, config."ItemDefinition" d
+ WHERE d."Id"=pu."ItemDefinitionId" AND d."Group"=13 AND d."Number"=b.item_number AND pu."TargetAttributeId"=b.attribute
+   AND (pu."BaseValue", pu."AggregateType") IS DISTINCT FROM (b.value::real, b.aggregate)
+ RETURNING 1
+) INSERT INTO shop_changed SELECT * FROM changed;
+WITH changed AS (
+ INSERT INTO config."ItemBasePowerUpDefinition" ("Id","TargetAttributeId","ItemDefinitionId","BaseValue","AggregateType")
+ SELECT md5('mekkamu/ring-bonus/'||b.item_number||'/'||b.attribute||'/'||d."Id")::uuid, b.attribute, d."Id", b.value, b.aggregate
+ FROM ring_bonus b JOIN config."ItemDefinition" d ON d."Group"=13 AND d."Number"=b.item_number
+ WHERE NOT EXISTS (SELECT FROM config."ItemBasePowerUpDefinition" pu WHERE pu."ItemDefinitionId"=d."Id" AND pu."TargetAttributeId"=b.attribute)
+ RETURNING 1
+) INSERT INTO shop_changed SELECT * FROM changed;
 SELECT count(*) FROM shop_changed;
 COMMIT;
