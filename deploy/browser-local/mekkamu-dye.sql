@@ -8,14 +8,18 @@ CREATE TEMP TABLE dye_changed (n int) ON COMMIT DROP;
 
 CREATE TABLE IF NOT EXISTS mu_plugins.dye_owned (
  account_id uuid NOT NULL REFERENCES data."Account"("Id") ON DELETE CASCADE,
- dye smallint NOT NULL CHECK (dye BETWEEN 1 AND 7),
+ dye smallint NOT NULL CHECK (dye BETWEEN 1 AND 8),
  bought_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY (account_id, dye));
 CREATE TABLE IF NOT EXISTS mu_plugins.dye_choice (
  character_id uuid PRIMARY KEY REFERENCES data."Character"("Id") ON DELETE CASCADE,
- wing smallint NOT NULL DEFAULT 0 CHECK (wing BETWEEN 0 AND 7),
- cape smallint NOT NULL DEFAULT 0 CHECK (cape BETWEEN 0 AND 7));
+ wing smallint NOT NULL DEFAULT 0 CHECK (wing BETWEEN 0 AND 8),
+ cape smallint NOT NULL DEFAULT 0 CHECK (cape BETWEEN 0 AND 8));
 GRANT SELECT, INSERT, UPDATE, DELETE ON mu_plugins.dye_owned, mu_plugins.dye_choice TO guild;
+-- Black is colour 8 (owner, 21 December 2026): tables made with 1..7 take it.
+ALTER TABLE mu_plugins.dye_owned DROP CONSTRAINT IF EXISTS dye_owned_dye_check, ADD CONSTRAINT dye_owned_dye_check CHECK (dye BETWEEN 1 AND 8);
+ALTER TABLE mu_plugins.dye_choice DROP CONSTRAINT IF EXISTS dye_choice_wing_check, ADD CONSTRAINT dye_choice_wing_check CHECK (wing BETWEEN 0 AND 8);
+ALTER TABLE mu_plugins.dye_choice DROP CONSTRAINT IF EXISTS dye_choice_cape_check, ADD CONSTRAINT dye_choice_cape_check CHECK (cape BETWEEN 0 AND 8);
 
 -- The Dye item, a copy of the Talisman of Luck's definition (14/53) under its own number and name.
 DO $$
@@ -42,7 +46,7 @@ CREATE TEMP TABLE dye_offer (package int, name text, dye int, product int, price
 INSERT INTO dye_offer VALUES
  (280, 'Red Dye', 1, 310, 600), (281, 'Blue Dye', 2, 311, 601), (282, 'Gold Dye', 3, 312, 602),
  (284, 'Green Dye', 5, 314, 604), (285, 'Pink Dye', 6, 315, 605),
- (286, 'White Dye', 7, 316, 606);
+ (286, 'White Dye', 7, 316, 606), (287, 'Black Dye', 8, 317, 607);
 WITH added AS (
  INSERT INTO config."CashShopPackage" ("Id","CashShopConfigurationId","PackageSequence","Name","Price","CoinType","IsForSale","IsGiftable","IsBundle")
  SELECT md5('mekkamu/cash-shop/package/'||o.package||'/'||c."Id")::uuid, c."Id", o.package, o.name, 3000, 0, true, false, false
