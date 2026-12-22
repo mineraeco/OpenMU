@@ -150,5 +150,13 @@ WITH changed AS (
  ON CONFLICT ("Id") DO NOTHING RETURNING 1
 ) INSERT INTO changed_items SELECT * FROM changed;
 
+-- 22 December 2026 (owner): talismans are grouped at Lahap and in the vault. The Talisman of Chaos Assembly stacks to
+-- 10 like the Talisman of Luck; a crafting takes one piece of the stack (BaseItemCraftingHandler).
+WITH changed AS (
+ UPDATE config."ItemDefinition" SET "Durability"=10
+ WHERE "GameConfigurationId" IN (SELECT id FROM mekka_config) AND "Group"=14 AND "Number"=96 AND "Durability"<>10
+ RETURNING 1
+) INSERT INTO changed_items SELECT * FROM changed;
+
 SELECT count(*) FROM changed_items;
 COMMIT;

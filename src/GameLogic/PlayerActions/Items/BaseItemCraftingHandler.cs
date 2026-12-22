@@ -217,6 +217,13 @@ public abstract class BaseItemCraftingHandler : IItemCraftingHandler
                 var point = player.GameContext.PlugInManager.GetPlugInPoint<IItemDestroyedPlugIn>();
                 foreach (var item in itemLink.Items)
                 {
+                    // MekkaMU: a crafting which takes one piece at most uses one piece of a stack, the rest stays.
+                    if (itemLink.ItemRequirement.MaximumAmount == 1 && item.IsStackable() && item.Durability > 1)
+                    {
+                        item.Durability--;
+                        continue;
+                    }
+
                     player.Logger.LogDebug("Item {0} is getting destroyed.", item);
                     await player.TemporaryStorage!.RemoveItemAsync(item).ConfigureAwait(false);
                     await player.PersistenceContext.DeleteAsync(item).ConfigureAwait(false);

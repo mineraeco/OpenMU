@@ -88,7 +88,7 @@ internal class CraftingTalismans : InitializerBase
     internal IReadOnlyList<ItemDefinition> CreateTalismans()
     {
         var talismanOfLuck = this.GetOrCreateItem(TalismanOfLuckNumber, LocalizedString.FromResource(() => ItemNames.TalismanOfLuck), TalismanOfLuckMaximumDurability);
-        var talismanOfChaosAssembly = this.GetOrCreateItem(TalismanOfChaosAssemblyNumber, LocalizedString.FromResource(() => ItemNames.TalismanOfChaosAssembly), 1);
+        var talismanOfChaosAssembly = this.GetOrCreateItem(TalismanOfChaosAssemblyNumber, LocalizedString.FromResource(() => ItemNames.TalismanOfChaosAssembly), TalismanOfLuckMaximumDurability);
 
         foreach (var crafting in this.GetCraftings(NpcWindow.ChaosMachine, ChaosMachineLuckCraftings)
                      .Concat(this.GetCraftings(NpcWindow.PetTrainer, PetTrainerLuckCraftings)))

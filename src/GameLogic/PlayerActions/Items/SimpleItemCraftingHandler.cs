@@ -38,7 +38,11 @@ public class SimpleItemCraftingHandler : BaseItemCraftingHandler
         foreach (var requiredItem in this._settings.RequiredItems.OrderByDescending(i => i.MinimumAmount))
         {
             var foundItems = storage.Where(item => this.RequiredItemMatches(item, requiredItem)).ToList();
-            var itemCount = foundItems.Sum(i => i.IsStackable() ? i.Durability : 1);
+            // MekkaMU: a crafting which takes one piece at most, like the Talisman of Chaos Assembly, takes one piece of a
+            // stack (owner, 22 December 2026: talismans are grouped into stacks); see BaseItemCraftingHandler.
+            var itemCount = requiredItem.MaximumAmount == 1 && foundItems.Count == 1
+                ? 1
+                : foundItems.Sum(i => i.IsStackable() ? i.Durability : 1);
             if (itemCount < requiredItem.MinimumAmount)
             {
                 player.Logger.LogWarning("LackingMixItems: Suspicious action for player with name: {0}, could be hack attempt. Missing item(s): {1}", player.Name, requiredItem);
