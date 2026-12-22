@@ -95,19 +95,27 @@ BEGIN
  RETURN true;
 END $$;
 
--- Everything the achievements of one character are made of.
+-- Everything the achievements of a character are made of. Since 22 December 2026 (owner) the achievements belong to the
+-- account: the counts, bosses, tower and Coliseum of all its characters add up and a star taken by one is taken for all.
+-- The shown title stays the character's own choice.
 CREATE OR REPLACE FUNCTION mu_plugins.achievement_state(actor uuid)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+WITH mates AS (
+ SELECT m."Id" FROM data."Character" m JOIN data."Character" a ON a."AccountId"=m."AccountId" WHERE a."Id"=actor)
 SELECT jsonb_build_object(
- 'counts', coalesce((SELECT jsonb_object_agg(kind||':'||target, amount) FROM mu_plugins.achievement_count WHERE character_id=actor), '{}'::jsonb),
- 'bosses', coalesce((SELECT jsonb_object_agg(monster, kills) FROM (SELECT monster, count(*) AS kills FROM mu_plugins.boss_kill WHERE killer=actor GROUP BY monster) b), '{}'::jsonb),
- 'tower', (SELECT coalesce(max(floor),0) FROM mu_plugins.tower_clear WHERE character_id=actor),
- 'coliseum', (SELECT count(*) FROM mu_plugins.coliseum_fight WHERE (first_id=actor AND result=1) OR (second_id=actor AND result=2)),
- 'claims', coalesce((SELECT jsonb_agg(jsonb_build_array(achievement, star)) FROM mu_plugins.achievement_claim WHERE character_id=actor), '[]'::jsonb),
+ 'counts', coalesce((SELECT jsonb_object_agg(key, amount) FROM (SELECT kind||':'||target AS key, sum(amount) AS amount
+   FROM mu_plugins.achievement_count WHERE character_id IN (SELECT "Id" FROM mates) GROUP BY kind, target) c), '{}'::jsonb),
+ 'bosses', coalesce((SELECT jsonb_object_agg(monster, kills) FROM (SELECT monster, count(*) AS kills FROM mu_plugins.boss_kill
+   WHERE killer IN (SELECT "Id" FROM mates) GROUP BY monster) b), '{}'::jsonb),
+ 'tower', (SELECT coalesce(max(floor),0) FROM mu_plugins.tower_clear WHERE character_id IN (SELECT "Id" FROM mates)),
+ 'coliseum', (SELECT count(*) FROM mu_plugins.coliseum_fight
+   WHERE (first_id IN (SELECT "Id" FROM mates) AND result=1) OR (second_id IN (SELECT "Id" FROM mates) AND result=2)),
+ 'claims', coalesce((SELECT jsonb_agg(jsonb_build_array(achievement, star)) FROM (SELECT DISTINCT achievement, star
+   FROM mu_plugins.achievement_claim WHERE character_id IN (SELECT "Id" FROM mates)) k), '[]'::jsonb),
  'title', (SELECT achievement FROM mu_plugins.character_title WHERE character_id=actor));
 $$;
 
--- Takes the prize of a star once: the WCoin for the account and the items waiting for the character.
+-- Takes the prize of a star once for the account: the WCoin for the account and the items waiting for the character.
 -- Returns the waiting items, or NULL when the star was already taken.
 CREATE OR REPLACE FUNCTION mu_plugins.achievement_claim(actor uuid, achievement_id text, star_number smallint, coins integer, rewards jsonb)
 RETURNS uuid[] LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
@@ -115,6 +123,12 @@ DECLARE award record; waiting uuid; item uuid; owner_id uuid; config_id uuid; de
 BEGIN
  SELECT c."AccountId",k."GameConfigurationId" INTO STRICT owner_id,config_id
  FROM data."Character" c JOIN config."CharacterClass" k ON k."Id"=c."CharacterClassId" WHERE c."Id"=actor;
+ -- One star for each account (owner, 22 December 2026), whichever character takes it.
+ PERFORM pg_advisory_xact_lock(hashtextextended(owner_id::text,83));
+ IF EXISTS (SELECT FROM mu_plugins.achievement_claim a JOIN data."Character" c ON c."Id"=a.character_id
+            WHERE c."AccountId"=owner_id AND a.achievement=achievement_id AND a.star=star_number) THEN
+   RETURN NULL;
+ END IF;
  INSERT INTO mu_plugins.achievement_claim (character_id, achievement, star, wcoin, items)
  VALUES (actor, achievement_id, star_number, greatest(coins,0), rewards) ON CONFLICT DO NOTHING;
  IF NOT FOUND THEN RETURN NULL; END IF;

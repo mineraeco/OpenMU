@@ -206,15 +206,20 @@ $$;
 -- Saves a clear with its reward in one transaction. Returns the paid WCoin and the waiting items, or no row when it is not the next floor.
 CREATE OR REPLACE FUNCTION mu_plugins.tower_clear_floor(actor uuid, cleared integer, coins integer, rewards jsonb, in_party boolean)
 RETURNS TABLE (paid integer, queued uuid[]) LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE award record; waiting uuid; item uuid; owner_id uuid; config_id uuid; definition uuid; pieces integer;
+DECLARE award record; waiting uuid; item uuid; owner_id uuid; config_id uuid; definition uuid; pieces integer; first boolean;
 BEGIN
  SELECT c."AccountId",k."GameConfigurationId" INTO STRICT owner_id,config_id
  FROM data."Character" c JOIN config."CharacterClass" k ON k."Id"=c."CharacterClassId" WHERE c."Id"=actor;
  PERFORM pg_advisory_xact_lock(hashtextextended(owner_id::text,82));
  IF cleared IS DISTINCT FROM mu_plugins.tower_best(actor,in_party)+1 THEN RETURN; END IF;
  queued:='{}';
- paid:=CASE WHEN mu_plugins.tower_paid(actor,cleared,in_party) THEN 0 ELSE coins END;
- INSERT INTO mu_plugins.tower_clear (character_id,party,floor,wcoin,items) VALUES (actor,in_party,cleared,paid,rewards);
+ -- The prize of a floor, WCoin and items, is given once for each account and tower (owner, 22 December 2026);
+ -- another character of the account still climbs, without the prize.
+ first:=NOT mu_plugins.tower_paid(actor,cleared,in_party) AND NOT EXISTS (SELECT FROM mu_plugins.tower_clear t
+   JOIN data."Character" c ON c."Id"=t.character_id WHERE c."AccountId"=owner_id AND t.party=in_party AND t.floor=cleared);
+ paid:=CASE WHEN first THEN coins ELSE 0 END;
+ INSERT INTO mu_plugins.tower_clear (character_id,party,floor,wcoin,items) VALUES (actor,in_party,cleared,paid,CASE WHEN first THEN rewards ELSE '[]'::jsonb END);
+ IF NOT first THEN RETURN NEXT; RETURN; END IF;
  IF paid>0 THEN
    INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
    VALUES (gen_random_uuid(),owner_id,0,paid,now(),CASE WHEN in_party THEN 'Infinite tower (party), floor ' ELSE 'Infinite tower, floor ' END||cleared,
