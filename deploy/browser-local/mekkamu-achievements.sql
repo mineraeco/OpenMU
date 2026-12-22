@@ -1,7 +1,8 @@
 -- MekkaMU achievements (since 14 December 2026, mekkamu-memo/mekka-mu/missoes/Conquistas.md). The goals, prizes and titles
 -- are the configuration of the achievements plugin; these tables only keep what the characters did and took. Bosses come
 -- from mu_plugins.boss_kill, the tower from mu_plugins.tower_clear and the Coliseum from mu_plugins.coliseum_fight.
--- Apply to both a new and a running installation; it changes no configuration, so the game server needs no restart.
+-- Apply to both a new and a running installation. It changes configuration only when the stored rules of the achievements
+-- plugin are older than its defaults: the game server must restart then (it writes the defaults again when it starts).
 BEGIN;
 
 -- What the game counts for the achievements: kills of a monster which gave experience (target = monster number), mini games
@@ -9,13 +10,14 @@ BEGIN;
 -- jewels picked up from monster drops or given by the server (target = mu_plugins.achievement_jewel: 1 Bless to 7 Chaos).
 CREATE TABLE IF NOT EXISTS mu_plugins.achievement_count (
  character_id uuid NOT NULL REFERENCES data."Character"("Id") ON DELETE CASCADE,
- kind text NOT NULL CHECK (kind IN ('kill','event','zen','pk','jewel')),
+ kind text NOT NULL CHECK (kind IN ('kill','event','zen','pk','jewel','wcoin','casino','bicho')),
  target smallint NOT NULL DEFAULT 0,
  amount bigint NOT NULL DEFAULT 0 CHECK (amount>=0),
  PRIMARY KEY (character_id, kind, target));
 
 ALTER TABLE mu_plugins.achievement_count DROP CONSTRAINT IF EXISTS achievement_count_kind_check;
-ALTER TABLE mu_plugins.achievement_count ADD CONSTRAINT achievement_count_kind_check CHECK (kind IN ('kill','event','zen','pk','jewel'));
+-- The WCoin a character spent (owner, 22 December 2026): in the WCoin shop, at Moss's casino and at the Bicheiro (target 0).
+ALTER TABLE mu_plugins.achievement_count ADD CONSTRAINT achievement_count_kind_check CHECK (kind IN ('kill','event','zen','pk','jewel','wcoin','casino','bicho'));
 
 -- The jewel of an item and how many it holds: a loose jewel is 1, a packed one 10 a level from 10 at level 0. Null for
 -- anything else. 1 Bless, 2 Soul, 3 Life, 4 Creation, 5 Guardian, 6 Harmony, 7 Chaos; the plugin knows the same numbers.
@@ -154,4 +156,9 @@ REVOKE ALL ON FUNCTION mu_plugins.achievement_add(uuid,text[],smallint[],bigint[
 GRANT EXECUTE ON FUNCTION mu_plugins.achievement_add(uuid,text[],smallint[],bigint[]), mu_plugins.achievement_pk(uuid,uuid),
  mu_plugins.achievement_state(uuid), mu_plugins.achievement_claim(uuid,text,smallint,integer,jsonb),
  mu_plugins.achievement_set_title(uuid,text) TO guild;
+-- The rules of 22 December 2026 (Hydra, Balrog, the elites of Vulcanus, the WCoin achievements, the titles by the strength
+-- of the boss): stored rules without them go back to the plugin's defaults.
+UPDATE config."PlugInConfiguration" SET "CustomConfiguration"=NULL
+WHERE "TypeId"='c4a7e2d9-1b3f-4e86-a5c0-7d2e9f4b1a63' AND "CustomConfiguration" IS NOT NULL
+  AND "CustomConfiguration" !~ '"Id": "wcoinSpent"';
 COMMIT;
