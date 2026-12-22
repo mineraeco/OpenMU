@@ -33,10 +33,11 @@ REVOKE ALL ON FUNCTION mu_plugins.casino_spin(uuid,integer,integer,text) FROM PU
 GRANT EXECUTE ON FUNCTION mu_plugins.casino_spin(uuid,integer,integer,text) TO guild;
 
 -- 20 December 2026 (owner): 5 WCoin instead of the weak Excellent items, and batches of spins. The game writes the
--- new rules when the stored ones are cleared; stored rules without the endgame luck are an older table.
+-- new rules when the stored ones are cleared; stored rules without the 5 WCoin prize are an older table (the endgame
+-- luck setting it used to look for is gone: since 22 December 2026 the endgame Excellent always has Luck).
 WITH reset AS (
  UPDATE config."PlugInConfiguration" SET "CustomConfiguration"=NULL
- WHERE "TypeId"='3f8c2a71-9d4e-4b1a-8e65-0c7d2b9a4f13' AND "CustomConfiguration" IS NOT NULL AND "CustomConfiguration" NOT LIKE '%EndgameLuckPercent%'
+ WHERE "TypeId"='3f8c2a71-9d4e-4b1a-8e65-0c7d2b9a4f13' AND "CustomConfiguration" IS NOT NULL AND "CustomConfiguration" !~ '"Amount":\s*5\s*[\n,}]'
  RETURNING 1)
 INSERT INTO casino_changed SELECT * FROM reset;
 
