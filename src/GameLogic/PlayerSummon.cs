@@ -137,11 +137,23 @@ internal sealed class PlayerSummon
     /// <param name="map">The map to which the summon is added.</param>
     public async ValueTask AddToMapAsync(GameMap map)
     {
-        if (this.AliveMonster is { } summon)
+        if (this.AliveMonster is not { } summon)
         {
-            await map.AddAsync(summon).ConfigureAwait(false);
-            summon.OnSpawn();
+            return;
         }
+
+        if (!ReferenceEquals(summon.CurrentMap, map))
+        {
+            // A monster belongs to the map it was made for: on another map it still walked the old map's terrain
+            // and moved on its grid, so it stood still (MekkaMU, owner, 22 December 2026). The owner gets a new one here.
+            this.Current = null;
+            summon.Dispose();
+            await this.CreateAsync(summon.Definition).ConfigureAwait(false);
+            return;
+        }
+
+        await map.AddAsync(summon).ConfigureAwait(false);
+        summon.OnSpawn();
     }
 
     /// <summary>
