@@ -94,6 +94,86 @@ REVOKE ALL ON FUNCTION mu_plugins.bicho_draw(date,integer,integer[]) FROM PUBLIC
 GRANT EXECUTE ON FUNCTION mu_plugins.bicho_draw(date,integer,integer[]) TO guild;
 GRANT SELECT ON mu_plugins.bicho_draw, mu_plugins.bicho_bet TO guild;
 
+-- Four draws a day (owner, 22 December 2026): a draw is a day and its round, 1 for the first draw hour of the plugin
+-- (4:00, 10:00, 16:00, 22:00 in Brasília). The draws and bets of before were the 22:00 one, round 4. The account's
+-- limit stays a day's, over the day's draws.
+ALTER TABLE mu_plugins.bicho_draw ADD COLUMN IF NOT EXISTS round smallint NOT NULL DEFAULT 4;
+ALTER TABLE mu_plugins.bicho_bet ADD COLUMN IF NOT EXISTS round smallint NOT NULL DEFAULT 4;
+DO $$
+BEGIN
+ IF (SELECT count(*) FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
+     WHERE c.conrelid='mu_plugins.bicho_draw'::regclass AND c.contype='p') = 1 THEN
+  ALTER TABLE mu_plugins.bicho_draw DROP CONSTRAINT bicho_draw_pkey;
+  ALTER TABLE mu_plugins.bicho_draw ADD CONSTRAINT bicho_draw_pkey PRIMARY KEY (day, round);
+ END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS bicho_bet_draw ON mu_plugins.bicho_bet (day, round);
+
+-- A bet on a draw; the limit counts the account's bets of the whole day. 3 when the draw is out.
+CREATE OR REPLACE FUNCTION mu_plugins.bicho_bet(actor uuid, bet_day date, bet_round smallint, bet_kind integer, bet_guess integer,
+  bet_amount integer, day_limit integer, kind_limit integer)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE owner_id uuid; owner_name text; bet uuid := gen_random_uuid(); total bigint; kind_total bigint;
+BEGIN
+ SELECT c."AccountId", c."Name" INTO owner_id, owner_name FROM data."Character" c WHERE c."Id"=actor;
+ IF owner_id IS NULL OR bet_amount<=0 OR bet_kind NOT BETWEEN 1 AND 4 THEN RETURN 3; END IF;
+ IF EXISTS (SELECT FROM mu_plugins.bicho_draw WHERE day=bet_day AND round=bet_round) THEN RETURN 3; END IF;
+ PERFORM pg_advisory_xact_lock(hashtext('bicho/'||owner_id));
+ SELECT coalesce(sum(amount),0), coalesce(sum(amount) FILTER (WHERE kind=bet_kind),0) INTO total, kind_total
+ FROM mu_plugins.bicho_bet WHERE account_id=owner_id AND day=bet_day;
+ IF total+bet_amount>day_limit THEN RETURN 1; END IF;
+ IF kind_limit>0 AND kind_total+bet_amount>kind_limit THEN RETURN 2; END IF;
+ INSERT INTO mu_plugins.bicho_bet (id, day, round, account_id, character_id, character_name, kind, guess, amount)
+ VALUES (bet, bet_day, bet_round, owner_id, actor, owner_name, bet_kind, bet_guess, bet_amount);
+ INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
+ VALUES (gen_random_uuid(), owner_id, 0, -bet_amount, now(), 'Jogo do Bicho, bet', 'bicho/'||bet||'/bet');
+ RETURN 0;
+END $$;
+REVOKE ALL ON FUNCTION mu_plugins.bicho_bet(uuid,date,smallint,integer,integer,integer,integer,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mu_plugins.bicho_bet(uuid,date,smallint,integer,integer,integer,integer,integer) TO guild;
+
+-- Draws a round of a day once, like the daily draw before.
+CREATE OR REPLACE FUNCTION mu_plugins.bicho_draw(draw_day date, draw_round smallint, drawn integer, pays integer[])
+RETURNS TABLE (account_id uuid, character_name text, kind smallint, guess integer, amount integer, prize integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+ INSERT INTO mu_plugins.bicho_draw (day, round, number) VALUES (draw_day, draw_round, drawn) ON CONFLICT (day, round) DO NOTHING;
+ IF NOT FOUND THEN RETURN; END IF;
+ UPDATE mu_plugins.bicho_bet b SET prize = CASE
+   WHEN b.kind=1 AND b.guess=mu_plugins.bicho_animal(drawn) THEN b.amount*pays[1]
+   WHEN b.kind=2 AND b.guess=drawn%100 THEN b.amount*pays[2]
+   WHEN b.kind=3 AND b.guess=drawn%1000 THEN b.amount*pays[3]
+   WHEN b.kind=4 AND b.guess=drawn THEN b.amount*pays[4]
+   ELSE 0 END
+ WHERE b.day=draw_day AND b.round=draw_round;
+ INSERT INTO data."CashShopCoinGrant" ("Id","AccountId","CoinType","Amount","CreatedAt","Reason","Reference")
+ SELECT gen_random_uuid(), b.account_id, 0, b.prize, now(), 'Jogo do Bicho, prize', 'bicho/'||b.id||'/prize'
+ FROM mu_plugins.bicho_bet b WHERE b.day=draw_day AND b.round=draw_round AND b.prize>0;
+ UPDATE mu_plugins.bicho_draw d SET
+   staked=(SELECT coalesce(sum(b.amount),0) FROM mu_plugins.bicho_bet b WHERE b.day=draw_day AND b.round=draw_round),
+   paid=(SELECT coalesce(sum(b.prize),0) FROM mu_plugins.bicho_bet b WHERE b.day=draw_day AND b.round=draw_round)
+ WHERE d.day=draw_day AND d.round=draw_round;
+ RETURN QUERY SELECT b.account_id, b.character_name, b.kind, b.guess, b.amount, b.prize
+ FROM mu_plugins.bicho_bet b WHERE b.day=draw_day AND b.round=draw_round AND b.prize>0 ORDER BY b.prize DESC;
+END $$;
+REVOKE ALL ON FUNCTION mu_plugins.bicho_draw(date,smallint,integer,integer[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mu_plugins.bicho_draw(date,smallint,integer,integer[]) TO guild;
+
+-- The daily draw of before: its round is the 22:00 one, and the old server calls it until the new one starts.
+CREATE OR REPLACE FUNCTION mu_plugins.bicho_draw(draw_day date, drawn integer, pays integer[])
+RETURNS TABLE (account_id uuid, character_name text, kind smallint, guess integer, amount integer, prize integer)
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog AS $$
+SELECT * FROM mu_plugins.bicho_draw(draw_day, 4::smallint, drawn, pays);
+$$;
+
+-- The rules of before had one draw hour; written again with the four.
+WITH reset AS (
+ UPDATE config."PlugInConfiguration" SET "CustomConfiguration"=NULL
+ WHERE "TypeId"='6b1d2f84-3c7e-4a90-b5d1-8e2f4c6a9d37' AND "CustomConfiguration" IS NOT NULL
+   AND "CustomConfiguration" NOT LIKE '%DrawHours%'
+ RETURNING 1)
+INSERT INTO bicho_changed SELECT * FROM reset;
+
 -- The plugin writes its rules again when the stored ones are cleared; rules without the single pay are the first version's.
 -- Later that day the Giant Mammoth (455) took group 23 from the Polluted Butterfly (419).
 WITH reset AS (
