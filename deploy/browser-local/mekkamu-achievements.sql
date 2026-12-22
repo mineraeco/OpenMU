@@ -161,4 +161,30 @@ GRANT EXECUTE ON FUNCTION mu_plugins.achievement_add(uuid,text[],smallint[],bigi
 UPDATE config."PlugInConfiguration" SET "CustomConfiguration"=NULL
 WHERE "TypeId"='c4a7e2d9-1b3f-4e86-a5c0-7d2e9f4b1a63' AND "CustomConfiguration" IS NOT NULL
   AND "CustomConfiguration" !~ '"Id": "wcoinSpent"';
+
+-- Later on 22 December 2026 (owner): the casino counts spins (5,000 for three stars), the Bicheiro counts bets (1,000)
+-- and the WCoin spent at both counts as WCoin spent. Stored rules with the casino's old goals go back to the defaults.
+UPDATE config."PlugInConfiguration" SET "CustomConfiguration"=NULL
+WHERE "TypeId"='c4a7e2d9-1b3f-4e86-a5c0-7d2e9f4b1a63' AND "CustomConfiguration" IS NOT NULL
+  AND "CustomConfiguration" ~ '"Id": "casino",\s*"Kind": \d+,\s*"Targets": \[\],\s*"Goals": \[\s*2500,';
+
+-- The counts made before: the casino's WCoin becomes spins (25 WCoin each) and the bets are counted from the Bicheiro's
+-- table since the achievements went live (alpha-1.4.37, 16:16 UTC); both WCoin amounts join the WCoin spent. Done once, recorded in achievement_migration.
+CREATE TABLE IF NOT EXISTS mu_plugins.achievement_migration (name text PRIMARY KEY, done_at timestamptz NOT NULL DEFAULT now());
+REVOKE ALL ON mu_plugins.achievement_migration FROM PUBLIC;
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM mu_plugins.achievement_migration WHERE name='casino-spins-bicho-bets') THEN
+  INSERT INTO mu_plugins.achievement_count (character_id, kind, target, amount)
+  SELECT character_id, 'wcoin', 0, sum(amount) FROM mu_plugins.achievement_count WHERE kind IN ('casino','bicho') AND target=0
+  GROUP BY character_id
+  ON CONFLICT (character_id, kind, target) DO UPDATE SET amount=mu_plugins.achievement_count.amount+EXCLUDED.amount;
+  UPDATE mu_plugins.achievement_count SET amount=amount/25 WHERE kind='casino' AND target=0;
+  DELETE FROM mu_plugins.achievement_count WHERE kind='bicho';
+  INSERT INTO mu_plugins.achievement_count (character_id, kind, target, amount)
+  SELECT b.character_id, 'bicho', 0, count(*) FROM mu_plugins.bicho_bet b JOIN data."Character" c ON c."Id"=b.character_id
+  WHERE b.placed_at >= '2026-12-22 16:16+00' GROUP BY b.character_id;
+  INSERT INTO mu_plugins.achievement_migration (name) VALUES ('casino-spins-bicho-bets');
+ END IF;
+END $$;
 COMMIT;
