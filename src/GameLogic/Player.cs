@@ -1477,6 +1477,9 @@ public class Player : AsyncDisposable, IBucketMapObserver, IAttackable, IAttacke
 
         await this.HandleMoveToNextSafezoneAsync().ConfigureAwait(false);
 
+        // The summon belongs to the character which leaves: kept, it came back with the next one entering the world.
+        await this._summon.RemoveAsync().ConfigureAwait(false);
+
         await this._mapTransitions.RemoveFromCurrentMapAsync().ConfigureAwait(false);
 
         // The player always observes itself, so leaving the map doesn't remove it from its own

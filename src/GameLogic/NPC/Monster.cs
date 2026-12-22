@@ -282,7 +282,13 @@ public sealed class Monster : AttackableNpcBase, IAttackable, IAttacker, ISuppor
     protected override void OnLastObserverRemoved()
     {
         base.OnLastObserverRemoved();
-        this._intelligence.Pause();
+
+        // A summon left behind out of its owner's sight has to keep thinking, or it never catches up
+        // with the owner again (SummonedMonsterIntelligence moves it next to the owner then).
+        if (this.SummonedBy is null)
+        {
+            this._intelligence.Pause();
+        }
     }
 
     /// <inheritdoc/>
