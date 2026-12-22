@@ -23,6 +23,9 @@ ALTER TABLE mu_plugins.dye_choice DROP CONSTRAINT IF EXISTS dye_choice_cape_chec
 -- The armour's colour (owner, 21 December 2026): the same colours the account bought, picked apart from the wings.
 ALTER TABLE mu_plugins.dye_choice ADD COLUMN IF NOT EXISTS armor smallint NOT NULL DEFAULT 0;
 ALTER TABLE mu_plugins.dye_choice DROP CONSTRAINT IF EXISTS dye_choice_armor_check, ADD CONSTRAINT dye_choice_armor_check CHECK (armor BETWEEN 0 AND 8);
+-- The weapons, shields and books have their own choice too (owner, 22 December 2026).
+ALTER TABLE mu_plugins.dye_choice ADD COLUMN IF NOT EXISTS weapon smallint NOT NULL DEFAULT 0;
+ALTER TABLE mu_plugins.dye_choice DROP CONSTRAINT IF EXISTS dye_choice_weapon_check, ADD CONSTRAINT dye_choice_weapon_check CHECK (weapon BETWEEN 0 AND 8);
 
 -- The Dye item, a copy of the Talisman of Luck's definition (14/53) under its own number and name.
 DO $$
